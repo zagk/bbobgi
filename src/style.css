@@ -692,12 +692,6 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
 }
 
-.strength-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
 .num-input {
   width: 100%;
   height: 44px;
@@ -1125,16 +1119,13 @@ input:focus-visible {
     grid-column: 1 / -1;
   }
 
-  .strength-grid {
-    grid-column: 1 / -1;
-  }
-
   .strength-hint {
     grid-column: 1 / -1;
     display: none;
   }
 
   .action-stack {
+    grid-column: 1 / -1;
     margin-top: 0;
     gap: 8px;
   }

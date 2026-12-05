@@ -32,7 +32,6 @@ const hudTime = $('#hud-time');
 const soundBtn = $<HTMLButtonElement>('#sound-btn');
 const slowmoBadge = $('#slowmo-badge');
 const randomMapBtn = $<HTMLButtonElement>('#random-map-btn');
-const strengthInput = $<HTMLInputElement>('#bumper-strength');
 const bonusInput = $<HTMLInputElement>('#bumper-bonus');
 const countdown = $('#countdown');
 const countdownNum = $('#countdown-num');
@@ -253,11 +252,8 @@ function startRound(): void {
   const wins = winnerCount();
   winInput.value = String(wins);
 
-  const strengthRaw = Number.parseFloat(strengthInput.value);
   const bonusRaw = Number.parseFloat(bonusInput.value);
-  const strength = clamp(Number.isFinite(strengthRaw) ? strengthRaw : 1, 0, 5);
   const bonus = clamp(Number.isFinite(bonusRaw) ? bonusRaw : 10, 0, 30);
-  strengthInput.value = String(strength);
   bonusInput.value = String(bonus);
 
   startBtn.disabled = true;
@@ -270,7 +266,7 @@ function startRound(): void {
   lastState = 'placing';
   lastCountdown = 0;
 
-  game.start(balls, wins, strength, bonus);
+  game.start(balls, wins, bonus);
 }
 
 randomMapBtn.addEventListener('click', () => {
@@ -299,12 +295,6 @@ randomMapBtn.addEventListener('click', () => {
   lastState = 'idle';
   lastCountdown = 0;
   game.randomizeMap();
-});
-
-strengthInput.addEventListener('change', () => {
-  const raw = Number.parseFloat(strengthInput.value);
-  const value = clamp(Number.isFinite(raw) ? raw : 1, 0, 5);
-  strengthInput.value = String(value);
 });
 
 bonusInput.addEventListener('change', () => {
