@@ -31,6 +31,9 @@ const hudWinners = $('#hud-winners');
 const hudTime = $('#hud-time');
 const soundBtn = $<HTMLButtonElement>('#sound-btn');
 const slowmoBadge = $('#slowmo-badge');
+const randomMapBtn = $<HTMLButtonElement>('#random-map-btn');
+const strengthInput = $<HTMLInputElement>('#bumper-strength');
+const bonusInput = $<HTMLInputElement>('#bumper-bonus');
 const countdown = $('#countdown');
 const countdownNum = $('#countdown-num');
 const countdownSub = $('#countdown-sub');
@@ -93,6 +96,13 @@ const game = new Game(canvas, stage, {
       if (startBtn.disabled) startBtn.disabled = false;
       if (startBtn.textContent === '준비 중…') startBtn.textContent = '다시 시작';
       ffBtn.hidden = false;
+    } else if (snapshot.state === 'idle') {
+      startBtn.disabled = false;
+      if (startBtn.textContent !== '뽑기 시작') startBtn.textContent = '뽑기 시작';
+      ffBtn.hidden = true;
+      idleHint.hidden = false;
+      slowmoBadge.hidden = true;
+      lastSlowMotion = false;
     }
 
     if (snapshot.slowMotion !== lastSlowMotion) {
@@ -243,6 +253,13 @@ function startRound(): void {
   const wins = winnerCount();
   winInput.value = String(wins);
 
+  const strengthRaw = Number.parseFloat(strengthInput.value);
+  const bonusRaw = Number.parseFloat(bonusInput.value);
+  const strength = clamp(Number.isFinite(strengthRaw) ? strengthRaw : 1, 0, 5);
+  const bonus = clamp(Number.isFinite(bonusRaw) ? bonusRaw : 10, 0, 30);
+  strengthInput.value = String(strength);
+  bonusInput.value = String(bonus);
+
   startBtn.disabled = true;
   startBtn.textContent = '준비 중…';
   countdown.hidden = false;
@@ -253,8 +270,48 @@ function startRound(): void {
   lastState = 'placing';
   lastCountdown = 0;
 
-  game.start(balls, wins);
+  game.start(balls, wins, strength, bonus);
 }
+
+randomMapBtn.addEventListener('click', () => {
+  if (resultTimer !== undefined) {
+    window.clearTimeout(resultTimer);
+    resultTimer = undefined;
+  }
+  if (goTimer !== undefined) {
+    window.clearTimeout(goTimer);
+    goTimer = undefined;
+  }
+
+  sfx.unlock();
+  sfx.click();
+  hideResult();
+  idleHint.hidden = false;
+  countdown.hidden = true;
+  countdown.classList.remove('go', 'tick');
+  slowmoBadge.hidden = true;
+  lastSlowMotion = false;
+  ffBtn.hidden = true;
+  hud.hidden = false;
+  setFastForward(false);
+  startBtn.disabled = false;
+  startBtn.textContent = '뽑기 시작';
+  lastState = 'idle';
+  lastCountdown = 0;
+  game.randomizeMap();
+});
+
+strengthInput.addEventListener('change', () => {
+  const raw = Number.parseFloat(strengthInput.value);
+  const value = clamp(Number.isFinite(raw) ? raw : 1, 0, 5);
+  strengthInput.value = String(value);
+});
+
+bonusInput.addEventListener('change', () => {
+  const raw = Number.parseFloat(bonusInput.value);
+  const value = clamp(Number.isFinite(raw) ? raw : 10, 0, 30);
+  bonusInput.value = String(value);
+});
 
 ballRange.addEventListener('input', syncInputs);
 ballRange.addEventListener('change', syncInputs);

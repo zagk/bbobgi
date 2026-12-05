@@ -1,4 +1,4 @@
-import { BALL_RADIUS, BUMPER_POWER_VISUAL_MAX, FINISH_Y, WORLD } from './config';
+import { BALL_RADIUS, FINISH_Y, WORLD } from './config';
 import type { Ball, Game } from './game';
 
 const TAU = Math.PI * 2;
@@ -61,6 +61,7 @@ export class Renderer {
   private sprites = new Map<string, HTMLCanvasElement>();
   private bumperFlash = new Map<number, number>();
   private bumperPower = new Map<number, number>();
+  private powerReference = 18.2;
   private confetti: Confetto[] = [];
   private flash = 0;
 
@@ -72,13 +73,14 @@ export class Renderer {
     this.ctx = ctx;
   }
 
-  flashBumper(id: number, power = 6): void {
+  flashBumper(id: number, power = 6, reference = 18.2): void {
     this.bumperFlash.set(id, 1);
     this.bumperPower.set(id, power);
+    this.powerReference = Math.max(1, reference);
     const now = performance.now();
     if (now - this.lastHitAt > 110) {
       this.lastHitAt = now;
-      const strength = Math.min(1, power / BUMPER_POWER_VISUAL_MAX);
+      const strength = Math.min(1, power / this.powerReference);
       this.trauma = Math.min(0.7, this.trauma + 0.03 + strength * 0.13);
     }
   }
@@ -442,7 +444,7 @@ export class Renderer {
       const y = body.position.y;
       const flash = this.bumperFlash.get(body.id) ?? 0;
       const hitPower = this.bumperPower.get(body.id) ?? 6;
-      const strength = Math.min(1, hitPower / BUMPER_POWER_VISUAL_MAX);
+      const strength = Math.min(1, hitPower / this.powerReference);
       const r = spec.r * (1 + flash * 0.08);
       const color = `hsl(${spec.hue} 95% 66%)`;
 
@@ -584,7 +586,9 @@ export class Renderer {
     for (const ball of ordered) {
       if (!this.visible(ball.body.position.x, ball.body.position.y, 50)) continue;
       const label = String(ball.index);
-      const fontSize = label.length >= 3 ? BALL_RADIUS * 2.12 : BALL_RADIUS * 2.56;
+      // 화면 기준 +5px (카메라 줌과 무관하게 5px 커지도록 보정)
+      const baseSize = label.length >= 3 ? BALL_RADIUS * 2.12 : BALL_RADIUS * 2.56;
+      const fontSize = baseSize + 5 / this.scale;
       ctx.font = `800 ${fontSize}px ${UI_FONT}`;
       ctx.lineWidth = Math.max(1.6, BALL_RADIUS * 0.14);
       ctx.strokeStyle = 'rgba(5, 9, 20, 0.78)';

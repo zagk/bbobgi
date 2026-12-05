@@ -93,6 +93,40 @@
             </div>
           </div>
 
+          <div class="strength-grid">
+            <div class="field">
+              <div class="field-head">
+                <label for="bumper-strength">범퍼 강도</label>
+              </div>
+              <input
+                class="num-input"
+                id="bumper-strength"
+                type="number"
+                min="0"
+                max="5"
+                step="0.1"
+                value="1"
+                inputmode="decimal"
+              />
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="bumper-bonus">랜덤 최대치</label>
+              </div>
+              <input
+                class="num-input"
+                id="bumper-bonus"
+                type="number"
+                min="0"
+                max="30"
+                step="1"
+                value="10"
+                inputmode="numeric"
+              />
+            </div>
+          </div>
+          <p class="strength-hint">실제 힘 = 기본값 × 강도 + 0~랜덤 최대치</p>
+
           <div class="legend">
             <p>MAP ELEMENTS</p>
             <ul>
@@ -104,7 +138,12 @@
             </ul>
           </div>
 
-          <button class="primary start" id="start-btn" type="button">뽑기 시작</button>
+          <div class="action-stack">
+            <button class="map-btn" id="random-map-btn" type="button">
+              <span aria-hidden="true">🎲</span> 무작위 맵
+            </button>
+            <button class="primary start" id="start-btn" type="button">뽑기 시작</button>
+          </div>
 
           <p class="panel-hint">
             배치 확인 후 3초 카운트다운!<br />

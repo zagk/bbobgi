@@ -47,7 +47,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export class Game {
-  readonly arena: Arena;
+  arena: Arena;
   balls: Ball[] = [];
   winners: Ball[] = [];
   state: GameState = 'idle';
@@ -57,6 +57,9 @@ export class Game {
   roundToken = 0;
   slowMotion = false;
   ballCount = 0;
+  bumperStrength = 1;
+  bumperBonusMax = BUMPER_POWER_BONUS_MAX;
+  bumperPowerMax = 18.2;
 
   private targetTimeScale = 1;
   private timeScale = 1;
@@ -88,15 +91,24 @@ export class Game {
     for (const prop of this.arena.propellers) {
       this.propByBody.set(prop.body.id, prop);
     }
+    this.updateBumperPowerMax();
 
     this.renderer = new Renderer(canvas, stage);
     this.setupCollisions();
     requestAnimationFrame(this.frame);
   }
 
-  start(ballCount: number, winnerCount: number): void {
+  start(
+    ballCount: number,
+    winnerCount: number,
+    bumperStrength = this.bumperStrength,
+    bumperBonusMax = this.bumperBonusMax,
+  ): void {
     const total = clamp(Math.round(ballCount), MIN_BALLS, MAX_BALLS);
     this.winnerCount = clamp(Math.round(winnerCount), 1, total);
+    this.bumperStrength = clamp(bumperStrength, 0, 5);
+    this.bumperBonusMax = clamp(bumperBonusMax, 0, 30);
+    this.updateBumperPowerMax();
     this.clearBalls();
     this.finishOrder = [];
     this.winners = [];
@@ -159,6 +171,46 @@ export class Game {
       this.balls.map((ball) => ball.body),
     );
     this.emit();
+  }
+
+  randomizeMap(): void {
+    this.clearBalls();
+    Composite.remove(this.engine.world, this.arena.parts);
+    this.arena = createArena(true);
+    Composite.add(this.engine.world, this.arena.parts);
+
+    this.propByBody.clear();
+    for (const prop of this.arena.propellers) {
+      this.propByBody.set(prop.body.id, prop);
+    }
+
+    this.state = 'idle';
+    this.winners = [];
+    this.finishOrder = [];
+    this.elapsedMs = 0;
+    this.accumulator = 0;
+    this.lastNudge = 0;
+    this.fastForward = false;
+    this.winnerCount = 6;
+    this.ballCount = 0;
+    this.placingRemaining = 0;
+    this.countdownRemaining = 0;
+    this.slowMotion = false;
+    this.timeScale = 1;
+    this.targetTimeScale = 1;
+    this.roundCode = '----';
+    this.roundToken += 1;
+    this.updateBumperPowerMax();
+    this.renderer.resetEffects();
+    this.emit();
+  }
+
+  private updateBumperPowerMax(): void {
+    const maxBase = this.arena.bumperSpecs.reduce(
+      (max, spec) => Math.max(max, spec.power),
+      1,
+    );
+    this.bumperPowerMax = maxBase * this.bumperStrength + this.bumperBonusMax;
   }
 
   /** 테스트/디버깅용: 지정한 시간만큼 즉시 진행합니다. */
@@ -446,15 +498,15 @@ export class Game {
     const dy = ballBody.position.y - bumper.position.y;
     const distance = Math.hypot(dx, dy) || 1;
 
-    // 기존 범퍼별 기본값에 부딪힐 때마다 0~10 랜덤 보너스를 더합니다.
+    // 범퍼 기본값 × 강도 배율 + 0~랜덤 최대치
     const base = this.arena.bumperSpecs[index].power;
-    const power = base + Math.random() * BUMPER_POWER_BONUS_MAX;
+    const power = base * this.bumperStrength + Math.random() * this.bumperBonusMax;
 
     Body.setVelocity(ballBody, {
       x: ballBody.velocity.x + (dx / distance) * power,
       y: ballBody.velocity.y + (dy / distance) * power,
     });
-    this.renderer.flashBumper(bumper.id, power);
+    this.renderer.flashBumper(bumper.id, power, this.bumperPowerMax);
   }
 
   private hitPropeller(ballBody: Matter.Body, propellerBody: Matter.Body): void {

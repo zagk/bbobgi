@@ -229,7 +229,57 @@ function wallBody(
   });
 }
 
-export function createArena(): Arena {
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+const RANDOM_RADII = [18, 20, 22, 24, 26, 28, 30, 34, 36, 38, 40, 44, 46, 52, 54];
+const RANDOM_HUES = [330, 190, 45, 270, 160];
+
+function randomizeBumpers(): BumperSpec[] {
+  return BUMPERS.map((bumper) => {
+    // 결승선 바로 위 마지막 범퍼 2개는 고정합니다.
+    if (bumper.y > 4870) return { ...bumper };
+    return {
+      x: clamp(bumper.x + (Math.random() - 0.5) * 90, 90, 750),
+      y: bumper.y + (Math.random() - 0.5) * 56,
+      r: RANDOM_RADII[Math.floor(Math.random() * RANDOM_RADII.length)],
+      hue: RANDOM_HUES[Math.floor(Math.random() * RANDOM_HUES.length)],
+      power: bumper.power,
+    };
+  });
+}
+
+function randomizePropellers(): PropellerSpec[] {
+  return PROPELLERS.map((prop) => {
+    // 결승선 바로 위 초고속 프로펠러는 고정합니다.
+    if (prop.y > 4850) return { ...prop };
+    const x = clamp(prop.x + (Math.random() - 0.5) * 70, 100, 740);
+    const y = prop.y + (Math.random() - 0.5) * 50;
+    const maxHalf = Math.min(x - 40, WORLD.width - 40 - x);
+    const length = clamp(
+      prop.length * (0.75 + Math.random() * 0.5),
+      80,
+      Math.max(80, maxHalf * 2),
+    );
+    const speed = (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 5.5);
+    return { x, y, length, thickness: prop.thickness, speed };
+  });
+}
+
+function randomizePegRows(): PegRowSpec[] {
+  return PEG_ROWS.map((row) => ({
+    ...row,
+    offset: Math.random() < 0.35 ? 0 : 8 + Math.random() * 14,
+    gap: 58 + Math.random() * 4,
+  }));
+}
+
+export function createArena(randomize = false): Arena {
+  const bumperSpecs = randomize ? randomizeBumpers() : BUMPERS;
+  const propellerSpecs = randomize ? randomizePropellers() : PROPELLERS;
+  const pegRowSpecs = randomize ? randomizePegRows() : PEG_ROWS;
+
   const walls: Matter.Body[] = [
     Bodies.rectangle(10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
     Bodies.rectangle(WORLD.width - 10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
@@ -242,7 +292,7 @@ export function createArena(): Arena {
     ...WALLS.map((w) => wallBody(w.x1, w.y1, w.x2, w.y2, w.thickness ?? 18)),
   ];
 
-  const bumpers = BUMPERS.map((b) =>
+  const bumpers = bumperSpecs.map((b) =>
     Bodies.circle(b.x, b.y, b.r, {
       isStatic: true,
       label: 'bumper',
@@ -254,7 +304,7 @@ export function createArena(): Arena {
   );
 
   const pegSpecs: Array<{ x: number; y: number; r: number }> = [];
-  for (const row of PEG_ROWS) {
+  for (const row of pegRowSpecs) {
     const gap = row.gap ?? 60;
     for (let i = 0; i < row.cols; i += 1) {
       pegSpecs.push({ x: 120 + row.offset + i * gap, y: row.y, r: 7 });
@@ -271,7 +321,7 @@ export function createArena(): Arena {
     }),
   );
 
-  const propellers: Propeller[] = PROPELLERS.map((spec) => {
+  const propellers: Propeller[] = propellerSpecs.map((spec) => {
     const body = Bodies.rectangle(spec.x, spec.y, spec.length, spec.thickness, {
       isStatic: true,
       label: 'propeller',
@@ -296,7 +346,7 @@ export function createArena(): Arena {
     bumpers,
     propellers,
     parts,
-    bumperSpecs: BUMPERS,
+    bumperSpecs,
     pegSpecs,
   };
 }

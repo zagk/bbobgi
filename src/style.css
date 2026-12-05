@@ -512,6 +512,18 @@ button {
   background: linear-gradient(165deg, rgba(19, 29, 58, 0.94), rgba(8, 13, 29, 0.96));
   border: 1px solid rgba(120, 150, 255, 0.14);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.panel::-webkit-scrollbar {
+  width: 7px;
+}
+
+.panel::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 99px;
 }
 
 .field {
@@ -680,8 +692,91 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
 }
 
-.start {
+.strength-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.num-input {
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 150, 255, 0.16);
+  background: rgba(7, 12, 26, 0.72);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.num-input:focus {
+  border-color: rgba(66, 232, 255, 0.55);
+  box-shadow: 0 0 0 2px rgba(66, 232, 255, 0.12);
+}
+
+.num-input::-webkit-outer-spin-button,
+.num-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.strength-hint {
+  margin: -9px 0 0;
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #6f81ab;
+}
+
+.action-stack {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.map-btn {
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid rgba(120, 150, 255, 0.22);
+  background: rgba(10, 17, 38, 0.72);
+  color: #cfe0ff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    border-color 0.16s,
+    background 0.16s,
+    color 0.16s,
+    box-shadow 0.16s,
+    transform 0.12s;
+}
+
+.map-btn span {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.map-btn:hover {
+  border-color: rgba(66, 232, 255, 0.5);
+  background: rgba(20, 32, 64, 0.9);
+  color: #ffffff;
+  box-shadow: 0 0 24px rgba(66, 232, 255, 0.14);
+}
+
+.map-btn:active {
+  transform: translateY(1px) scale(0.995);
 }
 
 .panel-hint {
@@ -1028,6 +1123,25 @@ input:focus-visible {
 
   .field-balls {
     grid-column: 1 / -1;
+  }
+
+  .strength-grid {
+    grid-column: 1 / -1;
+  }
+
+  .strength-hint {
+    grid-column: 1 / -1;
+    display: none;
+  }
+
+  .action-stack {
+    margin-top: 0;
+    gap: 8px;
+  }
+
+  .map-btn {
+    height: 42px;
+    font-size: 12px;
   }
 
   .field {
