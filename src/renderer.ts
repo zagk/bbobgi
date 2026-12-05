@@ -27,7 +27,7 @@ const SECTIONS = [
   { y1: 3230, y2: 4000, label: 'GAUNTLET' },
   { y1: 4000, y2: 4420, label: 'FINAL PLINKO' },
   { y1: 4420, y2: 4810, label: 'LAST CHANCE' },
-  { y1: 4810, y2: 5300, label: 'FINISH' },
+  { y1: 4810, y2: 5450, label: 'FINISH' },
 ];
 
 function clamp(value: number, min: number, max: number): number {
@@ -212,7 +212,9 @@ export class Renderer {
     let activeMaxY = maxY;
     if (activeYs.length > 0) {
       const sorted = activeYs.slice().sort((a, b) => a - b);
-      packFocus = sorted[Math.floor((sorted.length - 1) * 0.6)];
+      // 아래쪽(선두) 공 3개를 기준으로 카메라가 따라갑니다.
+      const front = sorted.slice(-3);
+      packFocus = front.reduce((sum, y) => sum + y, 0) / front.length;
       activeMinY = sorted[0];
       activeMaxY = sorted[sorted.length - 1];
     }
@@ -229,8 +231,8 @@ export class Renderer {
       targetY = maxY + 70;
     } else if (game.state === 'running') {
       if (game.climax) {
-        // 결승선 직전 슬로우 모션: 카메라를 결승선/슈트로 이동 + 줌인
-        targetW = baseViewW * 0.88;
+        // 결승선 직전 슬로우 모션: 줌 아웃 + 결승선/슈트/바닥이 모두 보이게
+        targetW = baseViewW * 1.08;
         targetX = 420;
       } else {
         const spread = activeMaxY - activeMinY;
@@ -240,7 +242,7 @@ export class Renderer {
         else this.focusY += (packFocus - this.focusY) * Math.min(1, dt * 6);
       }
     } else if (game.state === 'finished') {
-      targetW = baseViewW * 0.82;
+      targetW = baseViewW * 1.02;
       if (game.winners.length > 0) {
         const sumX = game.winners.reduce((sum, ball) => sum + ball.body.position.x, 0);
         const sumY = game.winners.reduce((sum, ball) => sum + ball.body.position.y, 0);
@@ -255,7 +257,7 @@ export class Renderer {
       targetY = 440;
     }
 
-    if (game.slowMotion) targetW *= 0.86;
+    if (game.slowMotion && !game.climax) targetW *= 0.86;
 
     // 시작할 때 전체 폭을 보여줬다가 빠르게 줌인합니다.
     const intro = Math.max(0, 1 - (now - this.roundStartAt) / 1000);
@@ -269,10 +271,10 @@ export class Renderer {
 
     if (game.state === 'running') {
       targetY = game.climax
-        ? FINISH_Y - this.viewH * 0.08
-        : this.focusY - this.viewH * 0.02;
+        ? WORLD.height - this.viewH * 0.5 // 바닥까지 보이도록 가장 아래로
+        : this.focusY + this.viewH * 0.04; // 앞쪽 공을 화면 위쪽에 두고 아래를 더 보여줌
     } else if (game.state === 'finished') {
-      targetY = finishedFocusY + 20;
+      targetY = finishedFocusY + this.viewH * 0.08;
     }
 
     this.camX += (targetX - this.camX) * Math.min(1, dt * 4.2);
@@ -655,7 +657,7 @@ export class Renderer {
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.font = `900 54px ${UI_FONT}`;
-    ctx.fillText('BBobGi', 420, 5245);
+    ctx.fillText('BBobGi', 420, 5415);
   }
 
   private drawConfetti(): void {

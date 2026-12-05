@@ -1,4 +1,4 @@
-export const WORLD = { width: 840, height: 5300 } as const;
+export const WORLD = { width: 840, height: 5450 } as const;
 
 export const MIN_BALLS = 2;
 export const MAX_BALLS = 100;

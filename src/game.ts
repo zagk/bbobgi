@@ -433,7 +433,7 @@ export class Game {
     const minX = 20 + radius + 2;
     const maxX = WORLD.width - 20 - radius - 2;
     const minY = radius + 10;
-    const maxY = 5250 - radius;
+    const maxY = 5400 - radius;
     const chuteMinX = 190 + radius;
     const chuteMaxX = 650 - radius;
 

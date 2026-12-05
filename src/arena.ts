@@ -200,8 +200,8 @@ WALLS.push(
   { x1: 20, y1: 4810, x2: 190, y2: 4880 },
   { x1: 820, y1: 4810, x2: 650, y2: 4880 },
   // 결승 슈트
-  { x1: 180, y1: 4880, x2: 180, y2: 5300 },
-  { x1: 660, y1: 4880, x2: 660, y2: 5300 },
+  { x1: 180, y1: 4880, x2: 180, y2: 5450 },
+  { x1: 660, y1: 4880, x2: 660, y2: 5450 },
 );
 
 const WALL_OPTIONS: Matter.IChamferableBodyDefinition = {
@@ -283,7 +283,7 @@ export function createArena(randomize = false): Arena {
   const walls: Matter.Body[] = [
     Bodies.rectangle(10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
     Bodies.rectangle(WORLD.width - 10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
-    Bodies.rectangle(WORLD.width / 2, 5270, WORLD.width, 40, {
+    Bodies.rectangle(WORLD.width / 2, 5420, WORLD.width, 40, {
       ...WALL_OPTIONS,
       friction: 0.4,
       restitution: 0.05,
