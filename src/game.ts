@@ -59,6 +59,7 @@ export class Game {
   roundCode = '----';
   roundToken = 0;
   slowMotion = false;
+  climax = false;
   ballCount = 0;
   bumperBonusMax = BUMPER_POWER_BONUS_MAX;
   bumperPowerMax = 18.2;
@@ -121,6 +122,7 @@ export class Game {
     this.countdownRemaining = 3000;
     this.roundToken += 1;
     this.slowMotion = false;
+    this.climax = false;
     this.slowMotionSpent = false;
     this.slowMotionElapsed = 0;
     this.timeScale = 1;
@@ -200,6 +202,7 @@ export class Game {
     this.placingRemaining = 0;
     this.countdownRemaining = 0;
     this.slowMotion = false;
+    this.climax = false;
     this.slowMotionSpent = false;
     this.slowMotionElapsed = 0;
     this.timeScale = 1;
@@ -273,6 +276,7 @@ export class Game {
     this.placingRemaining = 0;
     this.countdownRemaining = 0;
     this.slowMotion = false;
+    this.climax = false;
     this.slowMotionSpent = false;
     this.slowMotionElapsed = 0;
     this.timeScale = 1;
@@ -389,11 +393,13 @@ export class Game {
     if (remainingSlots > 3 && remainingBalls > 3) return;
     if (remainingBalls === 0) return;
 
+    // 결승선 바로 직전(약 220px)에 들어왔을 때만 슬로우 모션을 켭니다.
     const nearFinish = this.balls.some(
-      (ball) => !ball.finished && ball.body.position.y >= FINISH_Y - 700,
+      (ball) => !ball.finished && ball.body.position.y >= FINISH_Y - 220,
     );
     if (!nearFinish) return;
 
+    this.climax = true;
     this.slowMotion = true;
     this.slowMotionElapsed = 0;
     this.targetTimeScale = 0.28;
@@ -560,6 +566,7 @@ export class Game {
     this.state = 'finished';
     this.accumulator = 0;
     this.slowMotion = false;
+    this.climax = false;
     this.slowMotionSpent = false;
     this.slowMotionElapsed = 0;
     this.targetTimeScale = 1;

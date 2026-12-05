@@ -228,11 +228,17 @@ export class Renderer {
       targetX = (minX + maxX) / 2;
       targetY = maxY + 70;
     } else if (game.state === 'running') {
-      const spread = activeMaxY - activeMinY;
-      targetW = baseViewW * (0.95 + Math.min(1, spread / 1500) * 0.17);
-      targetX = avgX;
-      if (this.focusY <= 0) this.focusY = packFocus;
-      else this.focusY += (packFocus - this.focusY) * Math.min(1, dt * 6);
+      if (game.climax) {
+        // 결승선 직전 슬로우 모션: 카메라를 결승선/슈트로 이동 + 줌인
+        targetW = baseViewW * 0.88;
+        targetX = 420;
+      } else {
+        const spread = activeMaxY - activeMinY;
+        targetW = baseViewW * (0.95 + Math.min(1, spread / 1500) * 0.17);
+        targetX = avgX;
+        if (this.focusY <= 0) this.focusY = packFocus;
+        else this.focusY += (packFocus - this.focusY) * Math.min(1, dt * 6);
+      }
     } else if (game.state === 'finished') {
       targetW = baseViewW * 0.82;
       if (game.winners.length > 0) {
@@ -262,7 +268,9 @@ export class Renderer {
     this.viewH = this.cssH / this.scale;
 
     if (game.state === 'running') {
-      targetY = this.focusY - this.viewH * 0.02;
+      targetY = game.climax
+        ? FINISH_Y - this.viewH * 0.08
+        : this.focusY - this.viewH * 0.02;
     } else if (game.state === 'finished') {
       targetY = finishedFocusY + 20;
     }
