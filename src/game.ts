@@ -2,6 +2,8 @@ import Matter from 'matter-js';
 import { createArena, type Arena, type Propeller } from './arena';
 import {
   BALL_RADIUS,
+  BUMPER_POWER_MAX,
+  BUMPER_POWER_MIN,
   FINISH_Y,
   MAX_BALL_SPEED,
   MAX_BALLS,
@@ -438,20 +440,21 @@ export class Game {
   }
 
   private hitBumper(ballBody: Matter.Body, bumper: Matter.Body): void {
-    const index = this.arena.bumpers.indexOf(bumper);
-    if (index < 0) return;
-    const spec = this.arena.bumperSpecs[index];
+    if (!this.arena.bumpers.includes(bumper)) return;
 
     const dx = ballBody.position.x - bumper.position.x;
     const dy = ballBody.position.y - bumper.position.y;
     const distance = Math.hypot(dx, dy) || 1;
-    const power = spec.power ?? 6.0;
+
+    // 범퍼별 고정값이 아니라, 부딪힐 때마다 1~10 사이에서 새로 뽑습니다.
+    const power =
+      BUMPER_POWER_MIN + Math.random() * (BUMPER_POWER_MAX - BUMPER_POWER_MIN);
 
     Body.setVelocity(ballBody, {
       x: ballBody.velocity.x + (dx / distance) * power,
       y: ballBody.velocity.y + (dy / distance) * power,
     });
-    this.renderer.flashBumper(bumper.id);
+    this.renderer.flashBumper(bumper.id, power);
   }
 
   private hitPropeller(ballBody: Matter.Body, propellerBody: Matter.Body): void {

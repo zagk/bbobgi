@@ -1,4 +1,4 @@
-import { BALL_RADIUS, FINISH_Y, WORLD } from './config';
+import { BALL_RADIUS, BUMPER_POWER_MAX, FINISH_Y, WORLD } from './config';
 import type { Ball, Game } from './game';
 
 const TAU = Math.PI * 2;
@@ -60,6 +60,7 @@ export class Renderer {
 
   private sprites = new Map<string, HTMLCanvasElement>();
   private bumperFlash = new Map<number, number>();
+  private bumperPower = new Map<number, number>();
   private confetti: Confetto[] = [];
   private flash = 0;
 
@@ -71,12 +72,14 @@ export class Renderer {
     this.ctx = ctx;
   }
 
-  flashBumper(id: number): void {
+  flashBumper(id: number, power = 6): void {
     this.bumperFlash.set(id, 1);
+    this.bumperPower.set(id, power);
     const now = performance.now();
     if (now - this.lastHitAt > 110) {
       this.lastHitAt = now;
-      this.trauma = Math.min(0.55, this.trauma + 0.1);
+      const strength = Math.min(1, power / BUMPER_POWER_MAX);
+      this.trauma = Math.min(0.7, this.trauma + 0.03 + strength * 0.13);
     }
   }
 
@@ -111,6 +114,7 @@ export class Renderer {
   resetEffects(): void {
     this.confetti.length = 0;
     this.bumperFlash.clear();
+    this.bumperPower.clear();
     this.flash = 0;
     this.trauma = 0;
   }
@@ -120,8 +124,12 @@ export class Renderer {
 
     for (const [id, value] of this.bumperFlash) {
       const next = value - dt * 4.5;
-      if (next <= 0) this.bumperFlash.delete(id);
-      else this.bumperFlash.set(id, next);
+      if (next <= 0) {
+        this.bumperFlash.delete(id);
+        this.bumperPower.delete(id);
+      } else {
+        this.bumperFlash.set(id, next);
+      }
     }
 
     if (this.trauma > 0) this.trauma = Math.max(0, this.trauma - dt * 2.2);
@@ -433,6 +441,8 @@ export class Renderer {
       const x = body.position.x;
       const y = body.position.y;
       const flash = this.bumperFlash.get(body.id) ?? 0;
+      const hitPower = this.bumperPower.get(body.id) ?? 6;
+      const strength = Math.min(1, hitPower / BUMPER_POWER_MAX);
       const r = spec.r * (1 + flash * 0.08);
       const color = `hsl(${spec.hue} 95% 66%)`;
 
@@ -440,7 +450,7 @@ export class Renderer {
       glow.addColorStop(0, color);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.save();
-      ctx.globalAlpha = 0.16 + flash * 0.32;
+      ctx.globalAlpha = 0.12 + flash * (0.22 + strength * 0.28);
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(x, y, r * (1.7 + flash * 0.7), 0, TAU);
@@ -468,11 +478,11 @@ export class Renderer {
 
       if (flash > 0.02) {
         ctx.save();
-        ctx.globalAlpha = flash * 0.65;
+        ctx.globalAlpha = flash * (0.4 + strength * 0.4);
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2 + flash * 5;
+        ctx.lineWidth = 1.5 + flash * (2 + strength * 5);
         ctx.beginPath();
-        ctx.arc(x, y, spec.r + (1 - flash) * 120, 0, TAU);
+        ctx.arc(x, y, spec.r + (1 - flash) * (55 + strength * 110), 0, TAU);
         ctx.stroke();
         ctx.restore();
       }
