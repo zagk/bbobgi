@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>BBobGi — 뽑기</title>
+    <meta
+      name="description"
+      content="구슬이 결승선에 먼저 닿는 순서대로 당첨자를 뽑는 물리 뽑기. 최대 100개의 구슬을 한 번에 떨어뜨립니다."
+    />
+    <meta name="theme-color" content="#060912" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23ff4d9d'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1124'/%3E%3Ccircle cx='24' cy='26' r='9' fill='%23ffd166'/%3E%3Ccircle cx='42' cy='38' r='11' fill='%2342e8ff'/%3E%3Ccircle cx='24' cy='44' r='6' fill='url(%23g)'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="brand-text">
+            <h1>BBobGi</h1>
+            <p>PHYSICS LUCKY DRAW</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <span class="round-code" id="round-code">ROUND ----</span>
+          <button class="sound-btn" id="sound-btn" type="button" aria-pressed="true">
+            소리 <b>ON</b>
+          </button>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="stage" id="stage">
+          <canvas id="canvas" aria-label="구슬 뽑기 게임 화면"></canvas>
+
+          <div class="hud">
+            <div class="hud-chip"><span>완주</span><strong id="hud-finished">0</strong></div>
+            <div class="hud-chip"><span>당첨</span><strong id="hud-winners">0 / 6</strong></div>
+            <div class="hud-chip"><span>시간</span><strong id="hud-time">0.0s</strong></div>
+          </div>
+
+          <div class="idle-hint" id="idle-hint">
+            <p>구슬이 결승선에 먼저 닿는 순서대로 당첨!</p>
+          </div>
+
+          <button class="ff-btn" id="ff-btn" type="button" aria-pressed="false" hidden>×1</button>
+          <button class="reopen-btn" id="reopen-btn" type="button" hidden>결과 보기</button>
+
+          <div class="result" id="result" hidden>
+            <div class="result-card">
+              <p class="eyebrow">DRAW COMPLETE</p>
+              <h2>당첨자</h2>
+              <p class="result-sub" id="result-sub"></p>
+              <ol class="winner-list" id="winner-list"></ol>
+              <div class="result-actions">
+                <button class="primary" id="again-btn" type="button">다시 뽑기</button>
+                <button class="ghost" id="close-result" type="button">맵 보기</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel">
+          <div class="field field-balls">
+            <div class="field-head">
+              <label for="ball-count">공 개수</label>
+              <output id="ball-count-val" for="ball-count">30</output>
+            </div>
+            <input id="ball-count" type="range" min="2" max="100" value="30" />
+            <div class="range-scale"><span>2</span><span>100</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="win-count">당첨 인원</label>
+            </div>
+            <div class="stepper">
+              <button type="button" id="win-minus" aria-label="당첨 인원 줄이기">−</button>
+              <input id="win-count" type="number" min="1" max="30" value="6" inputmode="numeric" />
+              <button type="button" id="win-plus" aria-label="당첨 인원 늘리기">+</button>
+            </div>
+          </div>
+
+          <div class="legend">
+            <p>MAP ELEMENTS</p>
+            <ul>
+              <li><i class="lg lg-drop"></i> 드롭</li>
+              <li><i class="lg lg-bumper"></i> 범퍼 (닿으면 튕김)</li>
+              <li><i class="lg lg-prop"></i> 프로펠러 (회전 방해)</li>
+              <li><i class="lg lg-peg"></i> 플린코 페그</li>
+              <li><i class="lg lg-finish"></i> 결승선</li>
+            </ul>
+          </div>
+
+          <button class="primary start" id="start-btn" type="button">뽑기 시작</button>
+
+          <p class="panel-hint">
+            모든 구슬이 한 번에 출발해요.<br />
+            결승선에 먼저 닿은 순서대로 당첨!
+          </p>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

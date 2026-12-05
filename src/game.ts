@@ -1,0 +1,378 @@
+import Matter from 'matter-js';
+import { createArena, type Arena, type Propeller } from './arena';
+import {
+  BALL_RADIUS,
+  FINISH_Y,
+  MAX_BALL_SPEED,
+  MAX_BALLS,
+  MIN_BALLS,
+  PHYSICS_STEP,
+  ballColor,
+} from './config';
+import { Renderer } from './renderer';
+import { mulberry32, randomSeed, shuffle } from './rng';
+
+const { Engine, Composite, Bodies, Body, Events } = Matter;
+
+export type GameState = 'idle' | 'running' | 'finished';
+
+export interface Ball {
+  index: number;
+  color: string;
+  body: Matter.Body;
+  finished: boolean;
+  finishRank: number;
+}
+
+export interface Snapshot {
+  state: GameState;
+  finished: number;
+  winners: number;
+  elapsed: number;
+  roundCode: string;
+}
+
+export interface GameCallbacks {
+  onTick?: (snapshot: Snapshot) => void;
+  onFinish?: (winners: Ball[], elapsedMs: number) => void;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+export class Game {
+  readonly arena: Arena;
+  balls: Ball[] = [];
+  winners: Ball[] = [];
+  state: GameState = 'idle';
+  elapsedMs = 0;
+  winnerCount = 6;
+  roundCode = '----';
+  roundToken = 0;
+
+  private engine: Matter.Engine;
+  private renderer: Renderer;
+  private callbacks: GameCallbacks;
+  private finishOrder: Ball[] = [];
+  private propByBody = new Map<number, Propeller>();
+  private accumulator = 0;
+  private lastFrame = 0;
+  private fastForward = false;
+  private lastNudge = 0;
+
+  constructor(canvas: HTMLCanvasElement, stage: HTMLElement, callbacks: GameCallbacks = {}) {
+    this.callbacks = callbacks;
+    this.engine = Engine.create({
+      positionIterations: 8,
+      velocityIterations: 6,
+      constraintIterations: 2,
+    });
+    this.engine.gravity.y = 1;
+    this.engine.gravity.scale = 0.001;
+
+    this.arena = createArena();
+    Composite.add(this.engine.world, this.arena.parts);
+    for (const prop of this.arena.propellers) {
+      this.propByBody.set(prop.body.id, prop);
+    }
+
+    this.renderer = new Renderer(canvas, stage);
+    this.setupCollisions();
+    requestAnimationFrame(this.frame);
+  }
+
+  start(ballCount: number, winnerCount: number): void {
+    const total = clamp(Math.round(ballCount), MIN_BALLS, MAX_BALLS);
+    this.winnerCount = clamp(Math.round(winnerCount), 1, total);
+    this.clearBalls();
+    this.finishOrder = [];
+    this.winners = [];
+    this.elapsedMs = 0;
+    this.accumulator = 0;
+    this.lastNudge = 0;
+    this.state = 'running';
+    this.roundToken += 1;
+    this.renderer.resetEffects();
+
+    const seed = randomSeed();
+    this.roundCode = (seed % 1679616).toString(36).toUpperCase().padStart(4, '0');
+    const rand = mulberry32(seed);
+
+    for (const prop of this.arena.propellers) {
+      prop.angle = rand() * Math.PI * 2;
+      Body.setAngle(prop.body, prop.angle);
+    }
+
+    // 20 x 5 그리드를 섞어서 겹치지 않게 무작위 위치를 만듭니다.
+    const slots: Array<{ x: number; y: number }> = [];
+    for (let row = 0; row < 5; row += 1) {
+      for (let col = 0; col < 20; col += 1) {
+        slots.push({ x: 50 + col * 38, y: 46 + row * 30 });
+      }
+    }
+    const picked = shuffle(slots, rand).slice(0, total);
+
+    for (let i = 0; i < total; i += 1) {
+      const slot = picked[i];
+      const x = slot.x + (rand() - 0.5) * 10;
+      const y = slot.y + (rand() - 0.5) * 8;
+      const body = Bodies.circle(x, y, BALL_RADIUS, {
+        label: 'ball',
+        restitution: 0.52,
+        friction: 0.005,
+        frictionStatic: 0,
+        frictionAir: 0.0008,
+        density: 0.0018,
+        slop: 0.015,
+      });
+      this.balls.push({
+        index: i + 1,
+        color: ballColor(i),
+        body,
+        finished: false,
+        finishRank: 0,
+      });
+    }
+
+    Composite.add(
+      this.engine.world,
+      this.balls.map((ball) => ball.body),
+    );
+    this.emit();
+  }
+
+  /** 테스트/디버깅용: 지정한 시간만큼 즉시 시뮬레이션합니다. */
+  advance(ms: number): void {
+    if (this.state !== 'running') return;
+    const steps = Math.min(4000, Math.ceil(ms / PHYSICS_STEP));
+    for (let i = 0; i < steps; i += 1) {
+      this.rotatePropellers(PHYSICS_STEP);
+      Engine.update(this.engine, PHYSICS_STEP);
+      this.afterStep(PHYSICS_STEP);
+      if (this.state !== 'running') break;
+    }
+    this.renderer.draw(this, performance.now());
+    this.emit();
+  }
+
+  reset(): void {
+    this.clearBalls();
+    this.state = 'idle';
+    this.winners = [];
+    this.finishOrder = [];
+    this.elapsedMs = 0;
+    this.accumulator = 0;
+    this.fastForward = false;
+    this.winnerCount = 6;
+    this.roundCode = '----';
+    this.renderer.resetEffects();
+    this.emit();
+  }
+
+  setFastForward(value: boolean): void {
+    this.fastForward = value;
+  }
+
+  getSnapshot(): Snapshot {
+    return {
+      state: this.state,
+      finished: this.finishOrder.length,
+      winners: this.winnerCount,
+      elapsed: this.elapsedMs,
+      roundCode: this.roundCode,
+    };
+  }
+
+  private emit(): void {
+    this.callbacks.onTick?.(this.getSnapshot());
+  }
+
+  private clearBalls(): void {
+    if (this.balls.length > 0) {
+      Composite.remove(
+        this.engine.world,
+        this.balls.map((ball) => ball.body),
+      );
+    }
+    this.balls = [];
+  }
+
+  private frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    const dt = this.lastFrame > 0 ? Math.min(now - this.lastFrame, 64) : 16.7;
+    this.lastFrame = now;
+
+    this.renderer.updateEffects(dt);
+
+    if (this.state === 'running') {
+      this.accumulator += dt * (this.fastForward ? 3 : 1);
+      let steps = 0;
+      while (this.accumulator >= PHYSICS_STEP && steps < 12) {
+        this.rotatePropellers(PHYSICS_STEP);
+        Engine.update(this.engine, PHYSICS_STEP);
+        this.afterStep(PHYSICS_STEP);
+        this.accumulator -= PHYSICS_STEP;
+        steps += 1;
+        if (this.state !== 'running') break;
+      }
+      if (steps >= 12) this.accumulator = 0;
+    }
+
+    this.renderer.draw(this, now);
+    this.emit();
+  };
+
+  private rotatePropellers(dtMs: number): void {
+    const dt = dtMs / 1000;
+    for (const prop of this.arena.propellers) {
+      prop.angle += prop.spec.speed * dt;
+      Body.setAngle(prop.body, prop.angle);
+    }
+  }
+
+  private afterStep(dtMs: number): void {
+    this.elapsedMs += dtMs;
+    this.clampSpeeds();
+    this.checkFinishLine();
+    if (this.state !== 'running') return;
+
+    this.rescueStuckBalls();
+
+    if (this.elapsedMs >= 75000) this.forceFinish();
+  }
+
+  private clampSpeeds(): void {
+    for (const ball of this.balls) {
+      const velocity = ball.body.velocity;
+      const speed = Math.hypot(velocity.x, velocity.y);
+      if (speed > MAX_BALL_SPEED) {
+        Body.setVelocity(ball.body, {
+          x: (velocity.x / speed) * MAX_BALL_SPEED,
+          y: (velocity.y / speed) * MAX_BALL_SPEED,
+        });
+      }
+    }
+  }
+
+  private checkFinishLine(): void {
+    const crossing = this.balls.filter(
+      (ball) => !ball.finished && ball.body.position.y >= FINISH_Y,
+    );
+    if (crossing.length === 0) return;
+
+    crossing.sort((a, b) => b.body.position.y - a.body.position.y);
+    for (const ball of crossing) {
+      ball.finished = true;
+      ball.finishRank = this.finishOrder.length + 1;
+      this.finishOrder.push(ball);
+    }
+
+    if (this.finishOrder.length >= this.winnerCount) this.endRound();
+  }
+
+  private rescueStuckBalls(): void {
+    if (this.elapsedMs < 4000) return;
+    if (this.elapsedMs - this.lastNudge < 2200) return;
+    this.lastNudge = this.elapsedMs;
+
+    for (const ball of this.balls) {
+      if (ball.finished) continue;
+      if (ball.body.position.y < 220) continue;
+      if (ball.body.speed > 0.42) continue;
+      Body.setVelocity(ball.body, {
+        x: ball.body.velocity.x + (Math.random() - 0.5) * 5,
+        y: ball.body.velocity.y - 1.8,
+      });
+    }
+  }
+
+  private forceFinish(): void {
+    const remaining = this.balls
+      .filter((ball) => !ball.finished)
+      .sort((a, b) => b.body.position.y - a.body.position.y);
+
+    for (const ball of remaining) {
+      if (this.finishOrder.length >= this.winnerCount) break;
+      ball.finished = true;
+      ball.finishRank = this.finishOrder.length + 1;
+      this.finishOrder.push(ball);
+    }
+
+    if (this.finishOrder.length > 0) {
+      this.winnerCount = Math.min(this.winnerCount, this.finishOrder.length);
+      this.endRound();
+    }
+  }
+
+  private endRound(): void {
+    if (this.state !== 'running') return;
+    this.state = 'finished';
+    this.accumulator = 0;
+    this.winners = this.finishOrder.slice(0, this.winnerCount);
+    this.renderer.celebrate(this.winners);
+    this.callbacks.onFinish?.(this.winners.slice(), this.elapsedMs);
+  }
+
+  private setupCollisions(): void {
+    Events.on(this.engine, 'collisionStart', (event) => {
+      if (this.state !== 'running') return;
+
+      for (const pair of event.pairs) {
+        const a = pair.bodyA;
+        const b = pair.bodyB;
+
+        let ballBody: Matter.Body | null = null;
+        let other: Matter.Body | null = null;
+        if (a.label === 'ball') {
+          ballBody = a;
+          other = b;
+        } else if (b.label === 'ball') {
+          ballBody = b;
+          other = a;
+        }
+        if (!ballBody || !other) continue;
+
+        if (other.label === 'bumper') {
+          this.hitBumper(ballBody, other);
+        } else if (other.label === 'propeller') {
+          this.hitPropeller(ballBody, other);
+        }
+      }
+    });
+  }
+
+  private hitBumper(ballBody: Matter.Body, bumper: Matter.Body): void {
+    const index = this.arena.bumpers.indexOf(bumper);
+    if (index < 0) return;
+    const spec = this.arena.bumperSpecs[index];
+
+    const dx = ballBody.position.x - bumper.position.x;
+    const dy = ballBody.position.y - bumper.position.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    const power = spec.power ?? 3.4;
+
+    Body.setVelocity(ballBody, {
+      x: ballBody.velocity.x + (dx / distance) * power,
+      y: ballBody.velocity.y + (dy / distance) * power,
+    });
+    this.renderer.flashBumper(bumper.id);
+  }
+
+  private hitPropeller(ballBody: Matter.Body, propellerBody: Matter.Body): void {
+    const prop = this.propByBody.get(propellerBody.id);
+    if (!prop) return;
+
+    const dx = ballBody.position.x - prop.spec.x;
+    const dy = ballBody.position.y - prop.spec.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    const omega = prop.spec.speed;
+    const tangentX = (-omega * dy) / 60;
+    const tangentY = (omega * dx) / 60;
+
+    Body.setVelocity(ballBody, {
+      x: ballBody.velocity.x * 0.35 + tangentX * 0.85 + (dx / distance) * 2.2,
+      y: ballBody.velocity.y * 0.35 + tangentY * 0.85 + (dy / distance) * 2.2,
+    });
+  }
+}
