@@ -11,7 +11,7 @@ import {
   ballColor,
 } from './config';
 import { Renderer } from './renderer';
-import { mulberry32, randomSeed } from './rng';
+import { mulberry32, randomSeed, shuffle } from './rng';
 
 const { Engine, Composite, Bodies, Body, Events } = Matter;
 
@@ -121,13 +121,19 @@ export class Game {
       Body.setAngle(prop.body, prop.angle);
     }
 
-    // 출발 전에는 번호 순서대로 정렬된 그리드에 배치합니다.
+    // 출발 전에는 격자에 정렬하되, 공 번호/색은 매번 랜덤 순서로 섞습니다.
     const cols = Math.min(20, Math.max(1, Math.ceil(Math.sqrt(total * 2.2))));
-    for (let i = 0; i < total; i += 1) {
-      const row = Math.floor(i / cols);
+    const order = shuffle(
+      Array.from({ length: total }, (_, i) => i),
+      rand,
+    );
+
+    for (let slot = 0; slot < total; slot += 1) {
+      const ballIndex = order[slot];
+      const row = Math.floor(slot / cols);
       const inRow = Math.min(cols, total - row * cols);
       const rowWidth = (inRow - 1) * 44;
-      const x = (WORLD.width - rowWidth) / 2 + (i % cols) * 44;
+      const x = (WORLD.width - rowWidth) / 2 + (slot % cols) * 44;
       const y = 46 + row * 32;
       const body = Bodies.circle(x, y, BALL_RADIUS, {
         label: 'ball',
@@ -139,8 +145,8 @@ export class Game {
         slop: 0.015,
       });
       this.balls.push({
-        index: i + 1,
-        color: ballColor(i),
+        index: ballIndex + 1,
+        color: ballColor(ballIndex),
         body,
         finished: false,
         finishRank: 0,
