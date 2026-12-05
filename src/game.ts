@@ -61,6 +61,8 @@ export class Game {
   slowMotion = false;
   climax = false;
   ballCount = 0;
+  denseFinish = false;
+  currentRandom = false;
   bumperBonusMax = BUMPER_POWER_BONUS_MAX;
   bumperPowerMax = 18.2;
 
@@ -186,9 +188,20 @@ export class Game {
   }
 
   randomizeMap(): void {
+    this.rebuildArena(true);
+  }
+
+  setDenseFinish(enabled: boolean): void {
+    if (this.denseFinish === enabled) return;
+    this.denseFinish = enabled;
+    this.rebuildArena(this.currentRandom);
+  }
+
+  private rebuildArena(random: boolean): void {
     this.clearBalls();
     Composite.remove(this.engine.world, this.arena.parts);
-    this.arena = createArena(true);
+    this.currentRandom = random;
+    this.arena = createArena(random, this.denseFinish);
     Composite.add(this.engine.world, this.arena.parts);
 
     this.propByBody.clear();

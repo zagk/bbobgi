@@ -33,6 +33,7 @@ const hudTime = $('#hud-time');
 const soundBtn = $<HTMLButtonElement>('#sound-btn');
 const slowmoBadge = $('#slowmo-badge');
 const randomMapBtn = $<HTMLButtonElement>('#random-map-btn');
+const denseFinishToggle = $<HTMLButtonElement>('#dense-finish-toggle');
 const bonusInput = $<HTMLInputElement>('#bumper-bonus');
 const countdown = $('#countdown');
 const countdownNum = $('#countdown-num');
@@ -45,6 +46,7 @@ let lastHudKey = '';
 let lastSlowMotion = false;
 let lastState = 'idle';
 let lastCountdown = 0;
+let denseFinish = false;
 let resultTimer: number | undefined;
 let goTimer: number | undefined;
 
@@ -270,7 +272,7 @@ function startRound(): void {
   game.start(balls, wins, bonus);
 }
 
-randomMapBtn.addEventListener('click', () => {
+function resetIdleUI(): void {
   if (resultTimer !== undefined) {
     window.clearTimeout(resultTimer);
     resultTimer = undefined;
@@ -279,9 +281,6 @@ randomMapBtn.addEventListener('click', () => {
     window.clearTimeout(goTimer);
     goTimer = undefined;
   }
-
-  sfx.unlock();
-  sfx.click();
   hideResult();
   idleHint.hidden = false;
   countdown.hidden = true;
@@ -295,7 +294,23 @@ randomMapBtn.addEventListener('click', () => {
   startBtn.textContent = '뽑기 시작';
   lastState = 'idle';
   lastCountdown = 0;
+}
+
+randomMapBtn.addEventListener('click', () => {
+  sfx.unlock();
+  sfx.click();
+  resetIdleUI();
   game.randomizeMap();
+});
+
+denseFinishToggle.addEventListener('click', () => {
+  denseFinish = !denseFinish;
+  denseFinishToggle.classList.toggle('on', denseFinish);
+  denseFinishToggle.setAttribute('aria-pressed', String(denseFinish));
+  sfx.unlock();
+  sfx.click();
+  resetIdleUI();
+  game.setDenseFinish(denseFinish);
 });
 
 bonusInput.addEventListener('change', () => {

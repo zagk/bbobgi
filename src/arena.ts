@@ -139,6 +139,32 @@ propeller(420, 3620, 340, 18, -2.2);
 propeller(200, 3760, 260, 16, 5.4);
 propeller(640, 3820, 280, 16, -3.0);
 
+/* ---------------- DENSE FINISH BUMPERS (toggle) -------------------- */
+/* 결승선 바로 앞을 좁게 만드는 밀집 범퍼 세트 */
+
+export const DENSE_FINISH_BUMPERS: BumperSpec[] = [
+  { x: 110, y: 4790, r: 20, hue: 190, power: 6.0 },
+  { x: 260, y: 4800, r: 22, hue: 330, power: 6.2 },
+  { x: 420, y: 4770, r: 18, hue: 45, power: 5.8 },
+  { x: 580, y: 4800, r: 22, hue: 270, power: 6.2 },
+  { x: 730, y: 4790, r: 20, hue: 160, power: 6.0 },
+  { x: 230, y: 4840, r: 16, hue: 160, power: 5.6 },
+  { x: 350, y: 4850, r: 18, hue: 190, power: 5.8 },
+  { x: 490, y: 4850, r: 18, hue: 330, power: 5.8 },
+  { x: 610, y: 4840, r: 16, hue: 45, power: 5.6 },
+  { x: 220, y: 4900, r: 14, hue: 270, power: 5.4 },
+  { x: 400, y: 4900, r: 14, hue: 190, power: 5.4 },
+  { x: 620, y: 4900, r: 14, hue: 160, power: 5.4 },
+  { x: 260, y: 4930, r: 12, hue: 330, power: 5.2 },
+  { x: 510, y: 4930, r: 12, hue: 45, power: 5.2 },
+  { x: 620, y: 4930, r: 12, hue: 270, power: 5.2 },
+  { x: 230, y: 4955, r: 12, hue: 190, power: 5.2 },
+  { x: 330, y: 4955, r: 12, hue: 160, power: 5.2 },
+  { x: 510, y: 4955, r: 12, hue: 330, power: 5.2 },
+  { x: 610, y: 4955, r: 12, hue: 45, power: 5.2 },
+  { x: 420, y: 4958, r: 10, hue: 270, power: 5.0 },
+];
+
 /* ----------------------- FINISH BUMPER FIELD ------------------------ */
 /* 결승선 바로 위, 마지막 변수 구간 */
 
@@ -275,8 +301,11 @@ function randomizePegRows(): PegRowSpec[] {
   }));
 }
 
-export function createArena(randomize = false): Arena {
-  const bumperSpecs = randomize ? randomizeBumpers() : BUMPERS;
+export function createArena(randomize = false, denseFinish = false): Arena {
+  const baseBumpers = randomize ? randomizeBumpers() : BUMPERS;
+  const bumperSpecs = denseFinish
+    ? [...baseBumpers, ...DENSE_FINISH_BUMPERS]
+    : baseBumpers;
   const propellerSpecs = randomize ? randomizePropellers() : PROPELLERS;
   const pegRowSpecs = randomize ? randomizePegRows() : PEG_ROWS;
 
