@@ -317,7 +317,7 @@ export class Game {
       (count, ball) => count + (ball.finished ? 0 : 1),
       0,
     );
-    if (remainingSlots > 4 && remainingBalls > 3) return;
+    if (remainingSlots > 3 && remainingBalls > 3) return;
 
     const nearFinish = this.balls.some(
       (ball) => !ball.finished && ball.body.position.y >= FINISH_Y - 700,
