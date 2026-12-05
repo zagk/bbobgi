@@ -24,6 +24,9 @@ export interface Ball {
   body: Matter.Body;
   finished: boolean;
   finishRank: number;
+  stuckMs: number;
+  progressY: number;
+  kicks: number;
 }
 
 export interface Snapshot {
@@ -73,7 +76,8 @@ export class Game {
   private accumulator = 0;
   private lastFrame = 0;
   private fastForward = false;
-  private lastNudge = 0;
+  private slowMotionSpent = false;
+  private slowMotionElapsed = 0;
 
   constructor(canvas: HTMLCanvasElement, stage: HTMLElement, callbacks: GameCallbacks = {}) {
     this.callbacks = callbacks;
@@ -111,13 +115,14 @@ export class Game {
     this.winners = [];
     this.elapsedMs = 0;
     this.accumulator = 0;
-    this.lastNudge = 0;
     this.state = 'placing';
     this.ballCount = total;
     this.placingRemaining = 1500;
     this.countdownRemaining = 3000;
     this.roundToken += 1;
     this.slowMotion = false;
+    this.slowMotionSpent = false;
+    this.slowMotionElapsed = 0;
     this.timeScale = 1;
     this.targetTimeScale = 1;
     this.renderer.resetEffects();
@@ -160,6 +165,9 @@ export class Game {
         body,
         finished: false,
         finishRank: 0,
+        stuckMs: 0,
+        progressY: y,
+        kicks: 0,
       });
     }
 
@@ -186,13 +194,14 @@ export class Game {
     this.finishOrder = [];
     this.elapsedMs = 0;
     this.accumulator = 0;
-    this.lastNudge = 0;
     this.fastForward = false;
     this.winnerCount = 6;
     this.ballCount = 0;
     this.placingRemaining = 0;
     this.countdownRemaining = 0;
     this.slowMotion = false;
+    this.slowMotionSpent = false;
+    this.slowMotionElapsed = 0;
     this.timeScale = 1;
     this.targetTimeScale = 1;
     this.roundCode = '----';
@@ -264,6 +273,8 @@ export class Game {
     this.placingRemaining = 0;
     this.countdownRemaining = 0;
     this.slowMotion = false;
+    this.slowMotionSpent = false;
+    this.slowMotionElapsed = 0;
     this.timeScale = 1;
     this.targetTimeScale = 1;
     this.roundCode = '----';
@@ -356,17 +367,19 @@ export class Game {
   private afterStep(dtMs: number): void {
     this.elapsedMs += dtMs;
     this.clampSpeeds();
+    this.containBalls();
     this.updateSlowMotion();
+    this.updateSlowMotionLimit(dtMs);
     this.checkFinishLine();
     if (this.state !== 'running') return;
 
-    this.rescueStuckBalls();
+    this.rescueStuckBalls(dtMs);
 
-    if (this.elapsedMs >= 100000) this.forceFinish();
+    if (this.elapsedMs >= 45000) this.forceFinish();
   }
 
   private updateSlowMotion(): void {
-    if (this.slowMotion) return;
+    if (this.slowMotion || this.slowMotionSpent) return;
 
     const remainingSlots = this.winnerCount - this.finishOrder.length;
     const remainingBalls = this.balls.reduce(
@@ -374,6 +387,7 @@ export class Game {
       0,
     );
     if (remainingSlots > 3 && remainingBalls > 3) return;
+    if (remainingBalls === 0) return;
 
     const nearFinish = this.balls.some(
       (ball) => !ball.finished && ball.body.position.y >= FINISH_Y - 700,
@@ -381,25 +395,97 @@ export class Game {
     if (!nearFinish) return;
 
     this.slowMotion = true;
+    this.slowMotionElapsed = 0;
     this.targetTimeScale = 0.28;
+  }
+
+  private updateSlowMotionLimit(dtMs: number): void {
+    if (!this.slowMotion) return;
+    this.slowMotionElapsed += dtMs;
+    if (this.slowMotionElapsed >= 2500) {
+      this.slowMotion = false;
+      this.slowMotionSpent = true;
+      this.targetTimeScale = 1;
+    }
+  }
+
+  private setBallVelocity(ballBody: Matter.Body, vx: number, vy: number): void {
+    const speed = Math.hypot(vx, vy);
+    const scale = speed > MAX_BALL_SPEED ? MAX_BALL_SPEED / speed : 1;
+    Body.setVelocity(ballBody, { x: vx * scale, y: vy * scale });
   }
 
   private clampSpeeds(): void {
     for (const ball of this.balls) {
       const velocity = ball.body.velocity;
-      const speed = Math.hypot(velocity.x, velocity.y);
-      if (speed > MAX_BALL_SPEED) {
-        Body.setVelocity(ball.body, {
-          x: (velocity.x / speed) * MAX_BALL_SPEED,
-          y: (velocity.y / speed) * MAX_BALL_SPEED,
-        });
+      this.setBallVelocity(ball.body, velocity.x, velocity.y);
+    }
+  }
+
+  private containBalls(): void {
+    const radius = BALL_RADIUS;
+    const minX = 20 + radius + 2;
+    const maxX = WORLD.width - 20 - radius - 2;
+    const minY = radius + 10;
+    const maxY = 5250 - radius;
+    const chuteMinX = 190 + radius;
+    const chuteMaxX = 650 - radius;
+
+    for (const ball of this.balls) {
+      const p = ball.body.position;
+      const v = ball.body.velocity;
+      let x = p.x;
+      let y = p.y;
+      let vx = v.x;
+      let vy = v.y;
+      let corrected = false;
+
+      if (y > 4880) {
+        if (x < chuteMinX) {
+          x = chuteMinX;
+          vx = Math.abs(vx) * 0.4 + 1;
+          corrected = true;
+        } else if (x > chuteMaxX) {
+          x = chuteMaxX;
+          vx = -Math.abs(vx) * 0.4 - 1;
+          corrected = true;
+        }
+      }
+
+      if (x < minX) {
+        x = minX;
+        vx = Math.abs(vx) * 0.4;
+        corrected = true;
+      } else if (x > maxX) {
+        x = maxX;
+        vx = -Math.abs(vx) * 0.4;
+        corrected = true;
+      }
+
+      if (y > maxY) {
+        y = maxY;
+        vy = -Math.abs(vy) * 0.3;
+        corrected = true;
+      } else if (y < minY) {
+        y = minY;
+        vy = Math.abs(vy) * 0.2;
+        corrected = true;
+      }
+
+      if (corrected) {
+        Body.setPosition(ball.body, { x, y });
+        Body.setVelocity(ball.body, { x: vx, y: vy });
       }
     }
   }
 
   private checkFinishLine(): void {
     const crossing = this.balls.filter(
-      (ball) => !ball.finished && ball.body.position.y >= FINISH_Y,
+      (ball) =>
+        !ball.finished &&
+        ball.body.position.y >= FINISH_Y &&
+        ball.body.position.x > 190 &&
+        ball.body.position.x < 650,
     );
     if (crossing.length === 0) return;
 
@@ -413,18 +499,40 @@ export class Game {
     if (this.finishOrder.length >= this.winnerCount) this.endRound();
   }
 
-  private rescueStuckBalls(): void {
-    if (this.elapsedMs < 4000) return;
-    if (this.elapsedMs - this.lastNudge < 2200) return;
-    this.lastNudge = this.elapsedMs;
-
+  private rescueStuckBalls(dtMs: number): void {
     for (const ball of this.balls) {
       if (ball.finished) continue;
-      if (ball.body.position.y < 220) continue;
-      if (ball.body.speed > 0.42) continue;
+      const y = ball.body.position.y;
+
+      if (y > ball.progressY + 12) {
+        ball.progressY = y;
+        ball.stuckMs = 0;
+        ball.kicks = 0;
+        continue;
+      }
+
+      ball.stuckMs += dtMs;
+      if (ball.stuckMs < 1800) continue;
+
+      ball.stuckMs = 0;
+      ball.kicks += 1;
+      ball.progressY = y;
+
+      if (ball.kicks >= 5) {
+        Body.setPosition(ball.body, {
+          x: clamp(
+            ball.body.position.x + (Math.random() - 0.5) * 120,
+            60,
+            WORLD.width - 60,
+          ),
+          y: Math.max(280, y - 70),
+        });
+      }
+
+      const kick = 6 + ball.kicks * 3;
       Body.setVelocity(ball.body, {
-        x: ball.body.velocity.x + (Math.random() - 0.5) * 5,
-        y: ball.body.velocity.y - 1.8,
+        x: (Math.random() - 0.5) * kick,
+        y: -3 - Math.random() * 4,
       });
     }
   }
@@ -452,6 +560,8 @@ export class Game {
     this.state = 'finished';
     this.accumulator = 0;
     this.slowMotion = false;
+    this.slowMotionSpent = false;
+    this.slowMotionElapsed = 0;
     this.targetTimeScale = 1;
     this.timeScale = 1;
     this.winners = this.finishOrder.slice(0, this.winnerCount);
@@ -499,10 +609,11 @@ export class Game {
     const base = this.arena.bumperSpecs[index].power;
     const power = base + Math.random() * this.bumperBonusMax;
 
-    Body.setVelocity(ballBody, {
-      x: ballBody.velocity.x + (dx / distance) * power,
-      y: ballBody.velocity.y + (dy / distance) * power,
-    });
+    this.setBallVelocity(
+      ballBody,
+      ballBody.velocity.x + (dx / distance) * power,
+      ballBody.velocity.y + (dy / distance) * power,
+    );
     this.renderer.flashBumper(bumper.id, power, this.bumperPowerMax);
   }
 
@@ -517,9 +628,10 @@ export class Game {
     const tangentX = (-omega * dy) / 60;
     const tangentY = (omega * dx) / 60;
 
-    Body.setVelocity(ballBody, {
-      x: ballBody.velocity.x * 0.35 + tangentX * 0.85 + (dx / distance) * 2.2,
-      y: ballBody.velocity.y * 0.35 + tangentY * 0.85 + (dy / distance) * 2.2,
-    });
+    this.setBallVelocity(
+      ballBody,
+      ballBody.velocity.x * 0.35 + tangentX * 0.85 + (dx / distance) * 2.2,
+      ballBody.velocity.y * 0.35 + tangentY * 0.85 + (dy / distance) * 2.2,
+    );
   }
 }

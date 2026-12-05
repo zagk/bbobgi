@@ -188,6 +188,7 @@ export class Renderer {
     let minX = WORLD.width / 2;
     let maxX = WORLD.width / 2;
     let avgX = WORLD.width / 2;
+    const activeYs: number[] = [];
     if (balls.length > 0) {
       minY = Number.POSITIVE_INFINITY;
       maxY = Number.NEGATIVE_INFINITY;
@@ -200,14 +201,26 @@ export class Renderer {
         if (p.y > maxY) maxY = p.y;
         if (p.x < minX) minX = p.x;
         if (p.x > maxX) maxX = p.x;
+        if (!ball.finished) activeYs.push(p.y);
         sumX += p.x;
       }
       avgX = sumX / balls.length;
     }
 
+    let packFocus = maxY;
+    let activeMinY = minY;
+    let activeMaxY = maxY;
+    if (activeYs.length > 0) {
+      const sorted = activeYs.slice().sort((a, b) => a - b);
+      packFocus = sorted[Math.floor((sorted.length - 1) * 0.6)];
+      activeMinY = sorted[0];
+      activeMaxY = sorted[sorted.length - 1];
+    }
+
     let targetW = baseViewW;
     let targetX = WORLD.width / 2;
     let targetY = 420;
+    let finishedFocusY = FINISH_Y;
 
     if (game.state === 'placing' || game.state === 'countdown') {
       targetW = Math.max(baseViewW, maxX - minX + 170);
@@ -215,17 +228,18 @@ export class Renderer {
       targetX = (minX + maxX) / 2;
       targetY = maxY + 70;
     } else if (game.state === 'running') {
-      const spread = maxY - minY;
+      const spread = activeMaxY - activeMinY;
       targetW = baseViewW * (0.95 + Math.min(1, spread / 1500) * 0.17);
       targetX = avgX;
-      if (this.focusY <= 0) this.focusY = maxY;
-      else this.focusY += (maxY - this.focusY) * Math.min(1, dt * 6);
+      if (this.focusY <= 0) this.focusY = packFocus;
+      else this.focusY += (packFocus - this.focusY) * Math.min(1, dt * 6);
     } else if (game.state === 'finished') {
       targetW = baseViewW * 0.82;
       if (game.winners.length > 0) {
-        targetX =
-          game.winners.reduce((sum, ball) => sum + ball.body.position.x, 0) /
-          game.winners.length;
+        const sumX = game.winners.reduce((sum, ball) => sum + ball.body.position.x, 0);
+        const sumY = game.winners.reduce((sum, ball) => sum + ball.body.position.y, 0);
+        targetX = sumX / game.winners.length;
+        finishedFocusY = sumY / game.winners.length;
       } else {
         targetX = avgX;
       }
@@ -250,7 +264,7 @@ export class Renderer {
     if (game.state === 'running') {
       targetY = this.focusY - this.viewH * 0.02;
     } else if (game.state === 'finished') {
-      targetY = FINISH_Y + 60;
+      targetY = finishedFocusY + 20;
     }
 
     this.camX += (targetX - this.camX) * Math.min(1, dt * 4.2);
