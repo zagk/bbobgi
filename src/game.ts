@@ -440,15 +440,18 @@ export class Game {
   }
 
   private hitBumper(ballBody: Matter.Body, bumper: Matter.Body): void {
-    if (!this.arena.bumpers.includes(bumper)) return;
+    const index = this.arena.bumpers.indexOf(bumper);
+    if (index < 0) return;
 
     const dx = ballBody.position.x - bumper.position.x;
     const dy = ballBody.position.y - bumper.position.y;
     const distance = Math.hypot(dx, dy) || 1;
 
-    // 범퍼별 고정값이 아니라, 부딪힐 때마다 1~10 사이에서 새로 뽑습니다.
-    const power =
+    // 모든 범퍼의 기본값은 1입니다. 실제 힘은 부딪힐 때마다 1~10 랜덤을 곱합니다.
+    const base = this.arena.bumperSpecs[index].power;
+    const multiplier =
       BUMPER_POWER_MIN + Math.random() * (BUMPER_POWER_MAX - BUMPER_POWER_MIN);
+    const power = base * multiplier;
 
     Body.setVelocity(ballBody, {
       x: ballBody.velocity.x + (dx / distance) * power,
