@@ -65,12 +65,20 @@ export class Renderer {
   private confetti: Confetto[] = [];
   private flash = 0;
 
-  constructor(canvas: HTMLCanvasElement, stage: HTMLElement) {
+  private minimap: HTMLCanvasElement | null = null;
+  private miniCtx: CanvasRenderingContext2D | null = null;
+
+  constructor(canvas: HTMLCanvasElement, stage: HTMLElement, minimap?: HTMLCanvasElement) {
     this.canvas = canvas;
     this.stage = stage;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context is unavailable.');
     this.ctx = ctx;
+
+    if (minimap) {
+      this.minimap = minimap;
+      this.miniCtx = minimap.getContext('2d');
+    }
   }
 
   flashBumper(id: number, power = 6, reference = 18.2): void {
@@ -313,6 +321,98 @@ export class Renderer {
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.fillStyle = `rgba(255, 255, 255, ${this.flash * 0.16})`;
       ctx.fillRect(0, 0, this.cssW, this.cssH);
+    }
+
+    this.drawMinimap(game);
+  }
+
+  private drawMinimap(game: Game): void {
+    const canvas = this.minimap;
+    const ctx = this.miniCtx;
+    if (!canvas || !ctx) return;
+
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (w < 2 || h < 2) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = 3;
+    const x0 = pad;
+    const x1 = w - pad;
+    const y0 = pad;
+    const y1 = h - pad;
+    const trackW = x1 - x0;
+    const trackH = y1 - y0;
+
+    ctx.beginPath();
+    ctx.roundRect(x0, y0, trackW, trackH, 5);
+    ctx.fillStyle = '#0a1124';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 150, 255, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 구간 경계
+    for (const sectionY of [240, 1230, 2230, 3230, 4000, 4420, 4810]) {
+      const mx = x0 + (sectionY / WORLD.height) * trackW;
+      ctx.strokeStyle = 'rgba(120, 150, 255, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(mx, y0);
+      ctx.lineTo(mx, y1);
+      ctx.stroke();
+    }
+
+    // 결승선
+    const finishX = x0 + (FINISH_Y / WORLD.height) * trackW;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(finishX, y0 + 1);
+    ctx.lineTo(finishX, y1 - 1);
+    ctx.stroke();
+
+    // 현재 카메라 영역
+    const viewX1 =
+      x0 +
+      (clamp(this.camY - this.viewH / 2, 0, WORLD.height) / WORLD.height) * trackW;
+    const viewX2 =
+      x0 +
+      (clamp(this.camY + this.viewH / 2, 0, WORLD.height) / WORLD.height) * trackW;
+    const viewY1 =
+      y0 +
+      (clamp(this.camX - this.viewW / 2, 0, WORLD.width) / WORLD.width) * trackH;
+    const viewY2 =
+      y0 +
+      (clamp(this.camX + this.viewW / 2, 0, WORLD.width) / WORLD.width) * trackH;
+    const vw = Math.max(1, viewX2 - viewX1);
+    const vh = Math.max(1, viewY2 - viewY1);
+
+    ctx.fillStyle = 'rgba(66, 232, 255, 0.12)';
+    ctx.fillRect(viewX1, viewY1, vw, vh);
+    ctx.strokeStyle = 'rgba(150, 235, 255, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(viewX1, viewY1, vw, vh);
+
+    // 공 위치
+    for (const ball of game.balls) {
+      const bx = x0 + (ball.body.position.y / WORLD.height) * trackW;
+      const by = y0 + (ball.body.position.x / WORLD.width) * trackH;
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.5, 0, TAU);
+      ctx.fillStyle = ball.color;
+      ctx.fill();
+      if (ball.finished) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
     }
   }
 

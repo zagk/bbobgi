@@ -80,7 +80,12 @@ export class Game {
   private slowMotionSpent = false;
   private slowMotionElapsed = 0;
 
-  constructor(canvas: HTMLCanvasElement, stage: HTMLElement, callbacks: GameCallbacks = {}) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    stage: HTMLElement,
+    callbacks: GameCallbacks = {},
+    minimap?: HTMLCanvasElement,
+  ) {
     this.callbacks = callbacks;
     this.engine = Engine.create({
       positionIterations: 8,
@@ -97,7 +102,7 @@ export class Game {
     }
     this.updateBumperPowerMax();
 
-    this.renderer = new Renderer(canvas, stage);
+    this.renderer = new Renderer(canvas, stage, minimap);
     this.setupCollisions();
     requestAnimationFrame(this.frame);
   }

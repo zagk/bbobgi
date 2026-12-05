@@ -11,6 +11,7 @@ function $<T extends HTMLElement>(selector: string): T {
 
 const stage = $('#stage');
 const canvas = $<HTMLCanvasElement>('#canvas');
+const minimapCanvas = $<HTMLCanvasElement>('#minimap');
 const ballRange = $<HTMLInputElement>('#ball-count');
 const ballValue = $<HTMLOutputElement>('#ball-count-val');
 const winInput = $<HTMLInputElement>('#win-count');
@@ -138,7 +139,7 @@ const game = new Game(canvas, stage, {
       showResult(winners, elapsed);
     }, 1400);
   },
-});
+}, minimapCanvas);
 
 function syncInputs(): void {
   const balls = ballCount();
