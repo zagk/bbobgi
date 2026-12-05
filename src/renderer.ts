@@ -1,4 +1,4 @@
-import { BALL_RADIUS, BUMPER_POWER_MAX, FINISH_Y, WORLD } from './config';
+import { BALL_RADIUS, BUMPER_POWER_VISUAL_MAX, FINISH_Y, WORLD } from './config';
 import type { Ball, Game } from './game';
 
 const TAU = Math.PI * 2;
@@ -78,7 +78,7 @@ export class Renderer {
     const now = performance.now();
     if (now - this.lastHitAt > 110) {
       this.lastHitAt = now;
-      const strength = Math.min(1, power / BUMPER_POWER_MAX);
+      const strength = Math.min(1, power / BUMPER_POWER_VISUAL_MAX);
       this.trauma = Math.min(0.7, this.trauma + 0.03 + strength * 0.13);
     }
   }
@@ -442,7 +442,7 @@ export class Renderer {
       const y = body.position.y;
       const flash = this.bumperFlash.get(body.id) ?? 0;
       const hitPower = this.bumperPower.get(body.id) ?? 6;
-      const strength = Math.min(1, hitPower / BUMPER_POWER_MAX);
+      const strength = Math.min(1, hitPower / BUMPER_POWER_VISUAL_MAX);
       const r = spec.r * (1 + flash * 0.08);
       const color = `hsl(${spec.hue} 95% 66%)`;
 

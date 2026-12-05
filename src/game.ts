@@ -2,7 +2,7 @@ import Matter from 'matter-js';
 import { createArena, type Arena, type Propeller } from './arena';
 import {
   BALL_RADIUS,
-  BUMPER_POWER_MAX,
+  BUMPER_POWER_BONUS_MAX,
   FINISH_Y,
   MAX_BALL_SPEED,
   MAX_BALLS,
@@ -446,9 +446,9 @@ export class Game {
     const dy = ballBody.position.y - bumper.position.y;
     const distance = Math.hypot(dx, dy) || 1;
 
-    // 기존 범퍼별 기본값을 유지하고, 부딪힐 때마다 기본값 ~ 최대 10 사이에서 뽑습니다.
+    // 기존 범퍼별 기본값에 부딪힐 때마다 0~10 랜덤 보너스를 더합니다.
     const base = this.arena.bumperSpecs[index].power;
-    const power = base + Math.random() * Math.max(0, BUMPER_POWER_MAX - base);
+    const power = base + Math.random() * BUMPER_POWER_BONUS_MAX;
 
     Body.setVelocity(ballBody, {
       x: ballBody.velocity.x + (dx / distance) * power,

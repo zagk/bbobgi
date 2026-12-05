@@ -8,7 +8,7 @@ export interface BumperSpec {
   y: number;
   r: number;
   hue: number;
-  /** 기본 힘. 실제 힘은 이 값 ~ 최대 10 사이에서 매 충돌마다 랜덤 */
+  /** 기본 힘. 실제 힘은 이 값 + 0~10 랜덤 (최대 18.2) */
   power: number;
 }
 
