@@ -1,6 +1,6 @@
 import './style.css';
 import { MAX_BALLS, MIN_BALLS } from './config';
-import { Game, type Ball } from './game';
+import { Game, type Ball, type Snapshot } from './game';
 import { Sfx } from './sfx';
 
 function $<T extends HTMLElement>(selector: string): T {
@@ -30,10 +30,20 @@ const hudFinished = $('#hud-finished');
 const hudWinners = $('#hud-winners');
 const hudTime = $('#hud-time');
 const soundBtn = $<HTMLButtonElement>('#sound-btn');
+const slowmoBadge = $('#slowmo-badge');
+const countdown = $('#countdown');
+const countdownNum = $('#countdown-num');
+const countdownSub = $('#countdown-sub');
+const hud = $('.hud');
 
 const sfx = new Sfx();
 let fastForward = false;
 let lastHudKey = '';
+let lastSlowMotion = false;
+let lastState = 'idle';
+let lastCountdown = 0;
+let resultTimer: number | undefined;
+let goTimer: number | undefined;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -65,9 +75,30 @@ const game = new Game(canvas, stage, {
       snapshot.winners,
       Math.floor(snapshot.elapsed / 100),
       snapshot.roundCode,
+      snapshot.slowMotion,
+      snapshot.ballCount,
+      snapshot.countdown,
     ].join('|');
     if (key === lastHudKey) return;
     lastHudKey = key;
+
+    updateCountdownUI(snapshot);
+    hud.hidden = snapshot.state === 'placing' || snapshot.state === 'countdown';
+
+    if (snapshot.state === 'placing' || snapshot.state === 'countdown') {
+      startBtn.disabled = true;
+      if (startBtn.textContent !== '준비 중…') startBtn.textContent = '준비 중…';
+      ffBtn.hidden = true;
+    } else if (snapshot.state === 'running') {
+      if (startBtn.disabled) startBtn.disabled = false;
+      if (startBtn.textContent === '준비 중…') startBtn.textContent = '다시 시작';
+      ffBtn.hidden = false;
+    }
+
+    if (snapshot.slowMotion !== lastSlowMotion) {
+      lastSlowMotion = snapshot.slowMotion;
+      slowmoBadge.hidden = !snapshot.slowMotion;
+    }
 
     hudFinished.textContent = String(snapshot.finished);
     hudWinners.textContent = `${Math.min(snapshot.finished, snapshot.winners)} / ${snapshot.winners}`;
@@ -79,8 +110,24 @@ const game = new Game(canvas, stage, {
     sfx.win(winners.length);
     setFastForward(false);
     ffBtn.hidden = true;
+    slowmoBadge.hidden = true;
+    lastSlowMotion = false;
+    if (goTimer !== undefined) {
+      window.clearTimeout(goTimer);
+      goTimer = undefined;
+    }
+    countdown.hidden = true;
+    countdown.classList.remove('go', 'tick');
+    lastState = 'finished';
+    startBtn.disabled = false;
     startBtn.textContent = '다시 뽑기';
-    showResult(winners, elapsed);
+
+    // 결승 카메라 연출을 잠깐 보여준 뒤 결과를 띄웁니다.
+    if (resultTimer !== undefined) window.clearTimeout(resultTimer);
+    resultTimer = window.setTimeout(() => {
+      resultTimer = undefined;
+      showResult(winners, elapsed);
+    }, 1400);
   },
 });
 
@@ -116,18 +163,96 @@ function hideResult(): void {
   reopenBtn.hidden = true;
 }
 
+function updateCountdownUI(snapshot: Snapshot): void {
+  if (snapshot.state === 'placing') {
+    countdown.hidden = false;
+    countdown.classList.remove('go');
+    const label = String(snapshot.ballCount);
+    if (countdownNum.textContent !== label) {
+      countdownNum.textContent = label;
+      countdownNum.classList.toggle('long', label.length >= 3);
+    }
+    countdownSub.textContent = `${snapshot.ballCount}개의 구슬 · 배치 완료`;
+    if (lastState !== 'placing') {
+      countdown.classList.remove('tick');
+      lastCountdown = 0;
+    }
+  } else if (snapshot.state === 'countdown') {
+    countdown.hidden = false;
+    countdown.classList.remove('go');
+    if (snapshot.countdown !== lastCountdown) {
+      lastCountdown = snapshot.countdown;
+      countdownNum.textContent = String(snapshot.countdown);
+      countdownNum.classList.remove('long');
+      countdownSub.textContent = `${snapshot.ballCount}개의 구슬 · 출발 준비`;
+      countdown.classList.remove('tick');
+      void countdown.offsetWidth;
+      countdown.classList.add('tick');
+    }
+  } else if (snapshot.state === 'running' && lastState === 'countdown') {
+    countdown.hidden = false;
+    countdown.classList.add('go');
+    countdown.classList.remove('tick');
+    countdownNum.textContent = 'GO!';
+    countdownNum.classList.remove('long');
+    countdownSub.textContent = '출발!';
+    if (goTimer !== undefined) window.clearTimeout(goTimer);
+    goTimer = window.setTimeout(() => {
+      countdown.hidden = true;
+      countdown.classList.remove('go');
+      goTimer = undefined;
+    }, 650);
+  } else if (
+    snapshot.state === 'running' &&
+    !countdown.classList.contains('go') &&
+    !countdown.hidden
+  ) {
+    countdown.hidden = true;
+    countdown.classList.remove('go', 'tick');
+  } else if (snapshot.state === 'finished' || snapshot.state === 'idle') {
+    if (goTimer !== undefined) {
+      window.clearTimeout(goTimer);
+      goTimer = undefined;
+    }
+    countdown.hidden = true;
+    countdown.classList.remove('go', 'tick');
+  }
+
+  lastState = snapshot.state;
+}
+
 function startRound(): void {
+  if (resultTimer !== undefined) {
+    window.clearTimeout(resultTimer);
+    resultTimer = undefined;
+  }
+  if (goTimer !== undefined) {
+    window.clearTimeout(goTimer);
+    goTimer = undefined;
+  }
   sfx.unlock();
   sfx.start();
   hideResult();
   idleHint.hidden = true;
-  ffBtn.hidden = false;
+  ffBtn.hidden = true;
+  slowmoBadge.hidden = true;
+  lastSlowMotion = false;
   setFastForward(false);
 
   const balls = ballCount();
   const wins = winnerCount();
   winInput.value = String(wins);
-  startBtn.textContent = '다시 시작';
+
+  startBtn.disabled = true;
+  startBtn.textContent = '준비 중…';
+  countdown.hidden = false;
+  countdown.classList.remove('go', 'tick');
+  countdownNum.textContent = String(balls);
+  countdownNum.classList.toggle('long', String(balls).length >= 3);
+  countdownSub.textContent = `${balls}개의 구슬 · 배치 완료`;
+  lastState = 'placing';
+  lastCountdown = 0;
+
   game.start(balls, wins);
 }
 
@@ -186,6 +311,7 @@ soundBtn.addEventListener('click', () => {
 
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Space') return;
+  if (startBtn.disabled) return;
   const target = event.target as HTMLElement | null;
   if (target && ['INPUT', 'BUTTON', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
   event.preventDefault();

@@ -7,14 +7,15 @@ import {
   MAX_BALLS,
   MIN_BALLS,
   PHYSICS_STEP,
+  WORLD,
   ballColor,
 } from './config';
 import { Renderer } from './renderer';
-import { mulberry32, randomSeed, shuffle } from './rng';
+import { mulberry32, randomSeed } from './rng';
 
 const { Engine, Composite, Bodies, Body, Events } = Matter;
 
-export type GameState = 'idle' | 'running' | 'finished';
+export type GameState = 'idle' | 'placing' | 'countdown' | 'running' | 'finished';
 
 export interface Ball {
   index: number;
@@ -30,6 +31,9 @@ export interface Snapshot {
   winners: number;
   elapsed: number;
   roundCode: string;
+  slowMotion: boolean;
+  ballCount: number;
+  countdown: number;
 }
 
 export interface GameCallbacks {
@@ -50,6 +54,13 @@ export class Game {
   winnerCount = 6;
   roundCode = '----';
   roundToken = 0;
+  slowMotion = false;
+  ballCount = 0;
+
+  private targetTimeScale = 1;
+  private timeScale = 1;
+  private placingRemaining = 0;
+  private countdownRemaining = 0;
 
   private engine: Matter.Engine;
   private renderer: Renderer;
@@ -91,8 +102,14 @@ export class Game {
     this.elapsedMs = 0;
     this.accumulator = 0;
     this.lastNudge = 0;
-    this.state = 'running';
+    this.state = 'placing';
+    this.ballCount = total;
+    this.placingRemaining = 1500;
+    this.countdownRemaining = 3000;
     this.roundToken += 1;
+    this.slowMotion = false;
+    this.timeScale = 1;
+    this.targetTimeScale = 1;
     this.renderer.resetEffects();
 
     const seed = randomSeed();
@@ -104,19 +121,14 @@ export class Game {
       Body.setAngle(prop.body, prop.angle);
     }
 
-    // 20 x 5 그리드를 섞어서 겹치지 않게 무작위 위치를 만듭니다.
-    const slots: Array<{ x: number; y: number }> = [];
-    for (let row = 0; row < 5; row += 1) {
-      for (let col = 0; col < 20; col += 1) {
-        slots.push({ x: 50 + col * 38, y: 46 + row * 30 });
-      }
-    }
-    const picked = shuffle(slots, rand).slice(0, total);
-
+    // 출발 전에는 번호 순서대로 정렬된 그리드에 배치합니다.
+    const cols = Math.min(20, Math.max(1, Math.ceil(Math.sqrt(total * 2.2))));
     for (let i = 0; i < total; i += 1) {
-      const slot = picked[i];
-      const x = slot.x + (rand() - 0.5) * 10;
-      const y = slot.y + (rand() - 0.5) * 8;
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, total - row * cols);
+      const rowWidth = (inRow - 1) * 44;
+      const x = (WORLD.width - rowWidth) / 2 + (i % cols) * 44;
+      const y = 46 + row * 32;
       const body = Bodies.circle(x, y, BALL_RADIUS, {
         label: 'ball',
         restitution: 0.52,
@@ -142,16 +154,43 @@ export class Game {
     this.emit();
   }
 
-  /** 테스트/디버깅용: 지정한 시간만큼 즉시 시뮬레이션합니다. */
+  /** 테스트/디버깅용: 지정한 시간만큼 즉시 진행합니다. */
   advance(ms: number): void {
-    if (this.state !== 'running') return;
-    const steps = Math.min(4000, Math.ceil(ms / PHYSICS_STEP));
-    for (let i = 0; i < steps; i += 1) {
-      this.rotatePropellers(PHYSICS_STEP);
-      Engine.update(this.engine, PHYSICS_STEP);
-      this.afterStep(PHYSICS_STEP);
-      if (this.state !== 'running') break;
+    let remaining = Math.max(0, ms);
+
+    if (this.state === 'placing') {
+      const used = Math.min(remaining, this.placingRemaining);
+      this.placingRemaining -= used;
+      remaining -= used;
+      if (this.placingRemaining <= 0) {
+        this.placingRemaining = 0;
+        this.state = 'countdown';
+        this.countdownRemaining = 3000;
+      }
     }
+
+    if (this.state === 'countdown') {
+      const used = Math.min(remaining, this.countdownRemaining);
+      this.countdownRemaining -= used;
+      remaining -= used;
+      if (this.countdownRemaining <= 0) {
+        this.countdownRemaining = 0;
+        this.state = 'running';
+        this.elapsedMs = 0;
+        this.accumulator = 0;
+      }
+    }
+
+    if (this.state === 'running') {
+      const steps = Math.min(4000, Math.ceil(remaining / PHYSICS_STEP));
+      for (let i = 0; i < steps; i += 1) {
+        this.rotatePropellers(PHYSICS_STEP);
+        Engine.update(this.engine, PHYSICS_STEP);
+        this.afterStep(PHYSICS_STEP);
+        if (this.state !== 'running') break;
+      }
+    }
+
     this.renderer.draw(this, performance.now());
     this.emit();
   }
@@ -165,6 +204,12 @@ export class Game {
     this.accumulator = 0;
     this.fastForward = false;
     this.winnerCount = 6;
+    this.ballCount = 0;
+    this.placingRemaining = 0;
+    this.countdownRemaining = 0;
+    this.slowMotion = false;
+    this.timeScale = 1;
+    this.targetTimeScale = 1;
     this.roundCode = '----';
     this.renderer.resetEffects();
     this.emit();
@@ -181,6 +226,10 @@ export class Game {
       winners: this.winnerCount,
       elapsed: this.elapsedMs,
       roundCode: this.roundCode,
+      slowMotion: this.slowMotion,
+      ballCount: this.ballCount,
+      countdown:
+        this.state === 'countdown' ? Math.ceil(this.countdownRemaining / 1000) : 0,
     };
   }
 
@@ -205,8 +254,25 @@ export class Game {
 
     this.renderer.updateEffects(dt);
 
-    if (this.state === 'running') {
-      this.accumulator += dt * (this.fastForward ? 3 : 1);
+    if (this.state === 'placing') {
+      this.placingRemaining -= dt;
+      if (this.placingRemaining <= 0) {
+        this.placingRemaining = 0;
+        this.state = 'countdown';
+        this.countdownRemaining = 3000;
+      }
+    } else if (this.state === 'countdown') {
+      this.countdownRemaining -= dt;
+      if (this.countdownRemaining <= 0) {
+        this.countdownRemaining = 0;
+        this.state = 'running';
+        this.elapsedMs = 0;
+        this.accumulator = 0;
+      }
+    } else if (this.state === 'running') {
+      this.timeScale +=
+        (this.targetTimeScale - this.timeScale) * Math.min(1, (dt / 1000) * 8);
+      this.accumulator += dt * (this.fastForward ? 3 : 1) * this.timeScale;
       let steps = 0;
       while (this.accumulator >= PHYSICS_STEP && steps < 12) {
         this.rotatePropellers(PHYSICS_STEP);
@@ -234,12 +300,32 @@ export class Game {
   private afterStep(dtMs: number): void {
     this.elapsedMs += dtMs;
     this.clampSpeeds();
+    this.updateSlowMotion();
     this.checkFinishLine();
     if (this.state !== 'running') return;
 
     this.rescueStuckBalls();
 
-    if (this.elapsedMs >= 75000) this.forceFinish();
+    if (this.elapsedMs >= 100000) this.forceFinish();
+  }
+
+  private updateSlowMotion(): void {
+    if (this.slowMotion) return;
+
+    const remainingSlots = this.winnerCount - this.finishOrder.length;
+    const remainingBalls = this.balls.reduce(
+      (count, ball) => count + (ball.finished ? 0 : 1),
+      0,
+    );
+    if (remainingSlots > 4 && remainingBalls > 3) return;
+
+    const nearFinish = this.balls.some(
+      (ball) => !ball.finished && ball.body.position.y >= FINISH_Y - 700,
+    );
+    if (!nearFinish) return;
+
+    this.slowMotion = true;
+    this.targetTimeScale = 0.28;
   }
 
   private clampSpeeds(): void {
@@ -309,6 +395,9 @@ export class Game {
     if (this.state !== 'running') return;
     this.state = 'finished';
     this.accumulator = 0;
+    this.slowMotion = false;
+    this.targetTimeScale = 1;
+    this.timeScale = 1;
     this.winners = this.finishOrder.slice(0, this.winnerCount);
     this.renderer.celebrate(this.winners);
     this.callbacks.onFinish?.(this.winners.slice(), this.elapsedMs);
@@ -350,7 +439,7 @@ export class Game {
     const dx = ballBody.position.x - bumper.position.x;
     const dy = ballBody.position.y - bumper.position.y;
     const distance = Math.hypot(dx, dy) || 1;
-    const power = spec.power ?? 3.4;
+    const power = spec.power ?? 6.0;
 
     Body.setVelocity(ballBody, {
       x: ballBody.velocity.x + (dx / distance) * power,

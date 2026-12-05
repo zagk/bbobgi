@@ -8,8 +8,8 @@ export interface BumperSpec {
   y: number;
   r: number;
   hue: number;
-  /** 튕겨내는 힘 (기본 3.2) */
-  power?: number;
+  /** 튕겨내는 힘 */
+  power: number;
 }
 
 export interface PropellerSpec {
@@ -54,54 +54,155 @@ export interface Arena {
 
 /* ------------------------------------------------------------------ *
  * 맵 요소 정의
- * - 나중에 요소를 추가할 때는 아래 배열에 한 줄씩 넣으면 됩니다.
+ * - 배열에 한 줄씩 추가하면 그대로 맵에 반영됩니다.
+ * - BUMPERS: 동그란 범퍼(팝 범퍼) / PROPELLERS: 회전 프로펠러
+ * - PEG_ROWS: 플린코 못 / WALLS: 벽·펀널
  * ------------------------------------------------------------------ */
 
-/** 동그란 범퍼(팝 범퍼): 닿으면 튕겨 나갑니다. */
-export const BUMPERS: BumperSpec[] = [
-  { x: 150, y: 320, r: 30, hue: 330 },
-  { x: 420, y: 270, r: 26, hue: 190 },
-  { x: 690, y: 330, r: 32, hue: 45 },
-  { x: 270, y: 450, r: 24, hue: 190 },
-  { x: 570, y: 470, r: 28, hue: 330 },
-  { x: 210, y: 1100, r: 27, hue: 45 },
-  { x: 630, y: 1110, r: 29, hue: 190 },
-  { x: 420, y: 1170, r: 22, hue: 330 },
-];
+export const BUMPERS: BumperSpec[] = [];
+export const PROPELLERS: PropellerSpec[] = [];
+export const PEG_ROWS: PegRowSpec[] = [];
+export const WALLS: WallSpec[] = [];
 
-/** 회전하는 프로펠러: 떨어지는 공을 방해하고 튕겨냅니다. */
-export const PROPELLERS: PropellerSpec[] = [
-  { x: 420, y: 390, length: 300, thickness: 18, speed: 2.3 },
-  { x: 160, y: 540, length: 210, thickness: 16, speed: -3.0 },
-  { x: 700, y: 550, length: 220, thickness: 16, speed: 2.7 },
-  { x: 420, y: 1070, length: 260, thickness: 18, speed: -3.2 },
-];
+function bumper(x: number, y: number, r: number, hue: number, power: number): void {
+  BUMPERS.push({ x, y, r, hue, power });
+}
 
-/** 플린코 못(peg) 줄. offset은 홀수 줄을 엇갈리게 합니다. */
-export const PEG_ROWS: PegRowSpec[] = [
-  { y: 620, cols: 11, offset: 0 },
-  { y: 680, cols: 10, offset: 30 },
-  { y: 740, cols: 11, offset: 0 },
-  { y: 800, cols: 10, offset: 30 },
-  { y: 860, cols: 11, offset: 0 },
-  { y: 920, cols: 10, offset: 30 },
-  { y: 1220, cols: 11, offset: 0 },
-  { y: 1280, cols: 10, offset: 30 },
-  { y: 1340, cols: 11, offset: 0 },
-];
+function propeller(
+  x: number,
+  y: number,
+  length: number,
+  thickness: number,
+  speed: number,
+): void {
+  PROPELLERS.push({ x, y, length, thickness, speed });
+}
 
-/** 외곽/펀널 벽. 좌표는 벽의 시작점과 끝점입니다. */
-export const WALLS: WallSpec[] = [
-  // 허리 펀널 (플린코 1 -> 핀볼 2)
-  { x1: 20, y1: 950, x2: 300, y2: 1020 },
-  { x1: 820, y1: 950, x2: 540, y2: 1020 },
+// 범퍼 크기: 18 / 20 / 22 / 24 / 26 / 28 / 30 / 34 / 36 / 38 / 40 / 44 / 46 / 52 / 54
+// 프로펠러 속도: 1.6 ~ 7.0 rad/s (작을수록 느림, 음수는 반대 회전)
+
+/* ------------------------------- ACT 1 ------------------------------- */
+
+bumper(150, 330, 38, 330, 6.5);
+bumper(420, 285, 22, 190, 5.5);
+bumper(690, 345, 46, 45, 7.0);
+bumper(275, 480, 28, 190, 6.0);
+bumper(565, 505, 18, 330, 5.2);
+bumper(420, 575, 52, 270, 8.0);
+
+propeller(420, 390, 300, 18, 2.3);
+propeller(160, 540, 210, 16, -1.6);
+propeller(700, 550, 220, 16, 4.4);
+
+/* ------------------------------- ACT 2 ------------------------------- */
+
+bumper(165, 1320, 46, 190, 7.0);
+bumper(430, 1270, 26, 330, 5.8);
+bumper(690, 1340, 20, 45, 5.4);
+bumper(255, 1490, 18, 270, 5.2);
+bumper(600, 1510, 38, 190, 6.5);
+bumper(420, 1600, 54, 330, 8.2);
+
+propeller(420, 1390, 320, 18, -2.5);
+propeller(180, 1540, 230, 16, 5.2);
+propeller(700, 1560, 240, 16, -3.2);
+
+/* ------------------------------- ACT 3 ------------------------------- */
+
+bumper(150, 2330, 28, 45, 6.0);
+bumper(400, 2270, 46, 270, 7.2);
+bumper(690, 2340, 36, 190, 6.6);
+bumper(300, 2480, 22, 330, 5.5);
+bumper(600, 2500, 44, 45, 7.0);
+bumper(420, 2590, 18, 190, 5.2);
+
+propeller(420, 2410, 300, 18, 3.0);
+propeller(150, 2530, 210, 16, -5.0);
+propeller(700, 2590, 230, 16, 1.8);
+
+/* ----------------------------- GAUNTLET ----------------------------- */
+
+bumper(150, 3230, 30, 190, 6.2);
+bumper(690, 3260, 36, 45, 6.6);
+bumper(420, 3380, 26, 330, 5.8);
+bumper(280, 3540, 40, 270, 6.8);
+bumper(560, 3580, 30, 160, 6.2);
+bumper(420, 3700, 34, 190, 6.4);
+bumper(680, 3910, 22, 45, 5.4);
+bumper(140, 3870, 26, 330, 5.8);
+bumper(420, 3920, 28, 270, 6.0);
+
+propeller(420, 3300, 380, 20, 2.8);
+propeller(200, 3440, 220, 16, -4.6);
+propeller(640, 3500, 240, 16, 3.6);
+propeller(420, 3620, 340, 18, -2.2);
+propeller(200, 3760, 260, 16, 5.4);
+propeller(640, 3820, 280, 16, -3.0);
+
+/* ----------------------- FINISH BUMPER FIELD ------------------------ */
+/* 결승선 바로 위, 마지막 변수 구간 */
+
+bumper(420, 4440, 54, 330, 8.2);
+bumper(160, 4460, 34, 190, 6.6);
+bumper(680, 4470, 40, 45, 7.0);
+bumper(300, 4540, 24, 270, 5.8);
+bumper(560, 4550, 30, 160, 6.2);
+bumper(120, 4630, 20, 330, 5.4);
+bumper(720, 4635, 22, 45, 5.6);
+bumper(420, 4700, 40, 190, 7.4);
+
+propeller(280, 4430, 110, 12, 5.2);
+propeller(560, 4435, 130, 12, -4.6);
+propeller(180, 4530, 90, 12, -6.0);
+propeller(660, 4535, 120, 12, 5.6);
+propeller(420, 4610, 150, 12, -5.0);
+propeller(320, 4690, 100, 12, 6.4);
+
+/* ------------------- FINISH LINE JUST ABOVE ------------------------- */
+/* 결승선 바로 위의 마지막 범퍼 + 초고속 소형 프로펠러 */
+
+bumper(300, 4890, 18, 330, 7.0);
+bumper(540, 4895, 22, 190, 7.4);
+propeller(420, 4935, 90, 12, 7.0);
+
+/* ----------------------------- PLINKO ------------------------------ */
+
+function addPlinko(startY: number): void {
+  for (let i = 0; i < 6; i += 1) {
+    PEG_ROWS.push({
+      y: startY + i * 74,
+      cols: i % 2 === 0 ? 11 : 10,
+      offset: i % 2 === 0 ? 0 : 30,
+    });
+  }
+}
+
+addPlinko(720);
+addPlinko(1720);
+addPlinko(2720);
+addPlinko(4000);
+
+/* ------------------------------ WALLS ------------------------------ */
+
+function addWaist(y: number): void {
+  WALLS.push(
+    { x1: 20, y1: y, x2: 300, y2: y + 70 },
+    { x1: 820, y1: y, x2: 540, y2: y + 70 },
+  );
+}
+
+addWaist(1120);
+addWaist(2120);
+addWaist(3120);
+
+WALLS.push(
   // 결승 펀널
-  { x1: 20, y1: 1390, x2: 190, y2: 1460 },
-  { x1: 820, y1: 1390, x2: 650, y2: 1460 },
+  { x1: 20, y1: 4810, x2: 190, y2: 4880 },
+  { x1: 820, y1: 4810, x2: 650, y2: 4880 },
   // 결승 슈트
-  { x1: 180, y1: 1460, x2: 180, y2: 1620 },
-  { x1: 660, y1: 1460, x2: 660, y2: 1620 },
-];
+  { x1: 180, y1: 4880, x2: 180, y2: 5300 },
+  { x1: 660, y1: 4880, x2: 660, y2: 5300 },
+);
 
 const WALL_OPTIONS: Matter.IChamferableBodyDefinition = {
   isStatic: true,
@@ -112,7 +213,13 @@ const WALL_OPTIONS: Matter.IChamferableBodyDefinition = {
   chamfer: { radius: 6 },
 };
 
-function wallBody(x1: number, y1: number, x2: number, y2: number, thickness = 18): Matter.Body {
+function wallBody(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  thickness = 18,
+): Matter.Body {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const length = Math.hypot(dx, dy);
@@ -124,11 +231,9 @@ function wallBody(x1: number, y1: number, x2: number, y2: number, thickness = 18
 
 export function createArena(): Arena {
   const walls: Matter.Body[] = [
-    // 좌/우 외곽 벽 (안쪽 면이 x=20 / x=820)
     Bodies.rectangle(10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
     Bodies.rectangle(WORLD.width - 10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
-    // 바닥
-    Bodies.rectangle(WORLD.width / 2, 1620, WORLD.width, 40, {
+    Bodies.rectangle(WORLD.width / 2, 5270, WORLD.width, 40, {
       ...WALL_OPTIONS,
       friction: 0.4,
       restitution: 0.05,
@@ -143,7 +248,7 @@ export function createArena(): Arena {
       label: 'bumper',
       friction: 0,
       frictionStatic: 0,
-      restitution: 0.9,
+      restitution: 1.0,
       slop: 0.02,
     }),
   );
@@ -172,7 +277,7 @@ export function createArena(): Arena {
       label: 'propeller',
       friction: 0.01,
       frictionStatic: 0,
-      restitution: 0.6,
+      restitution: 0.65,
       chamfer: { radius: spec.thickness / 2 },
     });
     return { spec, body, angle: 0 };

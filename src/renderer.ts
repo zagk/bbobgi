@@ -14,17 +14,25 @@ interface Confetto {
   size: number;
   color: string;
   life: number;
-  maxLife: number;
 }
 
 const SECTIONS = [
   { y1: 0, y2: 240, label: 'DROP' },
-  { y1: 240, y2: 580, label: 'PINBALL' },
-  { y1: 580, y2: 950, label: 'PLINKO' },
-  { y1: 950, y2: 1180, label: 'PINBALL' },
-  { y1: 1180, y2: 1390, label: 'PLINKO' },
-  { y1: 1390, y2: 1660, label: 'FINISH' },
+  { y1: 240, y2: 720, label: 'ACT 1 · PINBALL' },
+  { y1: 720, y2: 1230, label: 'ACT 1 · PLINKO' },
+  { y1: 1230, y2: 1720, label: 'ACT 2 · PINBALL' },
+  { y1: 1720, y2: 2230, label: 'ACT 2 · PLINKO' },
+  { y1: 2230, y2: 2720, label: 'ACT 3 · PINBALL' },
+  { y1: 2720, y2: 3230, label: 'ACT 3 · PLINKO' },
+  { y1: 3230, y2: 4000, label: 'GAUNTLET' },
+  { y1: 4000, y2: 4420, label: 'FINAL PLINKO' },
+  { y1: 4420, y2: 4810, label: 'LAST CHANCE' },
+  { y1: 4810, y2: 5300, label: 'FINISH' },
 ];
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
 
 export class Renderer {
   private canvas: HTMLCanvasElement;
@@ -33,12 +41,22 @@ export class Renderer {
   private dpr = 1;
   private cssW = 0;
   private cssH = 0;
+
   private scale = 1;
-  private ox = 0;
-  private oy = 0;
-  private cameraY = 0;
+  private viewW = 640;
+  private viewH = 1000;
+  private camX = WORLD.width / 2;
+  private camY = 420;
+  private focusY = 0;
+
   private lastRoundToken = -1;
   private lastDrawAt = 0;
+  private roundStartAt = 0;
+
+  private trauma = 0;
+  private lastHitAt = 0;
+  private shakeX = 0;
+  private shakeY = 0;
 
   private sprites = new Map<string, HTMLCanvasElement>();
   private bumperFlash = new Map<number, number>();
@@ -55,6 +73,11 @@ export class Renderer {
 
   flashBumper(id: number): void {
     this.bumperFlash.set(id, 1);
+    const now = performance.now();
+    if (now - this.lastHitAt > 110) {
+      this.lastHitAt = now;
+      this.trauma = Math.min(0.55, this.trauma + 0.1);
+    }
   }
 
   celebrate(winners: Ball[]): void {
@@ -68,20 +91,19 @@ export class Renderer {
       '#5cf2b0',
       '#ffffff',
     ];
-    for (let i = 0; i < 200; i += 1) {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.6;
-      const speed = 160 + Math.random() * 680;
+    for (let i = 0; i < 220; i += 1) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.8;
+      const speed = 160 + Math.random() * 720;
       this.confetti.push({
         x: 200 + Math.random() * 440,
-        y: FINISH_Y - Math.random() * 30,
+        y: FINISH_Y - Math.random() * 40,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         rot: Math.random() * TAU,
-        vr: (Math.random() - 0.5) * 18,
-        size: 4 + Math.random() * 7,
+        vr: (Math.random() - 0.5) * 20,
+        size: 4 + Math.random() * 8,
         color: palette[Math.floor(Math.random() * palette.length)],
-        life: 1.6 + Math.random() * 1.6,
-        maxLife: 3.2,
+        life: 1.8 + Math.random() * 1.8,
       });
     }
   }
@@ -90,6 +112,7 @@ export class Renderer {
     this.confetti.length = 0;
     this.bumperFlash.clear();
     this.flash = 0;
+    this.trauma = 0;
   }
 
   updateEffects(dtMs: number): void {
@@ -101,7 +124,8 @@ export class Renderer {
       else this.bumperFlash.set(id, next);
     }
 
-    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 2.0);
+    if (this.trauma > 0) this.trauma = Math.max(0, this.trauma - dt * 2.2);
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 1.8);
 
     for (const p of this.confetti) {
       p.vy += 900 * dt;
@@ -126,58 +150,116 @@ export class Renderer {
       this.canvas.height = Math.max(1, Math.round(h * dpr));
     }
 
-    const ctx = this.ctx;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, this.cssW, this.cssH);
+    if (w < 2 || h < 2) return;
 
-    // 세로 화면(모바일)에서는 맵을 폭에 맞춰 확대하고 카메라가 구슬을 따라갑니다.
-    const pad = 3;
-    const fitScale = Math.min(
-      (this.cssW - pad * 2) / WORLD.width,
-      (this.cssH - pad * 2) / WORLD.height,
-    );
-    const coverScale = Math.max(
-      (this.cssW - pad * 2) / WORLD.width,
-      (this.cssH - pad * 2) / WORLD.height,
-    );
-    const useCover = this.cssW / this.cssH > (WORLD.width / WORLD.height) * 1.1;
-    const scale = useCover ? coverScale : fitScale;
-    this.scale = scale;
-    this.ox = (this.cssW - WORLD.width * scale) / 2;
-    this.oy = useCover ? 0 : (this.cssH - WORLD.height * scale) / 2;
+    const ctx = this.ctx;
+    const dt = this.lastDrawAt ? Math.min((now - this.lastDrawAt) / 1000, 0.05) : 0.016;
+    this.lastDrawAt = now;
+
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.fillStyle = '#05080f';
+    ctx.fillRect(0, 0, this.cssW, this.cssH);
+
+    const baseViewW = Math.min(WORLD.width, Math.max(470, this.cssW * 1.15));
 
     if (game.roundToken !== this.lastRoundToken) {
       this.lastRoundToken = game.roundToken;
-      this.cameraY = 0;
+      this.roundStartAt = now;
+      this.focusY = 0;
+      this.camX = WORLD.width / 2;
+      this.camY = 430;
+      this.viewW = Math.min(WORLD.width, baseViewW * 1.8);
+      this.trauma = 0;
     }
 
-    if (useCover) {
-      const viewHeight = this.cssH / scale;
-      const maxCamera = Math.max(0, WORLD.height - viewHeight);
-      let focus = 0;
-      for (const ball of game.balls) {
-        focus = Math.max(focus, ball.body.position.y);
+    const balls = game.balls;
+    let minY = 0;
+    let maxY = 0;
+    let minX = WORLD.width / 2;
+    let maxX = WORLD.width / 2;
+    let avgX = WORLD.width / 2;
+    if (balls.length > 0) {
+      minY = Number.POSITIVE_INFINITY;
+      maxY = Number.NEGATIVE_INFINITY;
+      minX = Number.POSITIVE_INFINITY;
+      maxX = Number.NEGATIVE_INFINITY;
+      let sumX = 0;
+      for (const ball of balls) {
+        const p = ball.body.position;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        sumX += p.x;
       }
-      const target = Math.min(maxCamera, Math.max(0, focus - viewHeight * 0.62));
-      const dt = this.lastDrawAt ? Math.min((now - this.lastDrawAt) / 1000, 0.05) : 0.016;
-      this.cameraY += (target - this.cameraY) * Math.min(1, dt * 6);
-      this.cameraY = Math.max(0, Math.min(maxCamera, this.cameraY));
-    } else {
-      this.cameraY = 0;
+      avgX = sumX / balls.length;
     }
-    this.lastDrawAt = now;
+
+    let targetW = baseViewW;
+    let targetX = WORLD.width / 2;
+    let targetY = 420;
+
+    if (game.state === 'placing' || game.state === 'countdown') {
+      targetW = Math.max(baseViewW, maxX - minX + 170);
+      if (game.state === 'countdown') targetW *= 0.9;
+      targetX = (minX + maxX) / 2;
+      targetY = maxY + 70;
+    } else if (game.state === 'running') {
+      const spread = maxY - minY;
+      targetW = baseViewW * (0.95 + Math.min(1, spread / 1500) * 0.17);
+      targetX = avgX;
+      if (this.focusY <= 0) this.focusY = maxY;
+      else this.focusY += (maxY - this.focusY) * Math.min(1, dt * 6);
+    } else if (game.state === 'finished') {
+      targetW = baseViewW * 0.82;
+      if (game.winners.length > 0) {
+        targetX =
+          game.winners.reduce((sum, ball) => sum + ball.body.position.x, 0) /
+          game.winners.length;
+      } else {
+        targetX = avgX;
+      }
+    } else {
+      targetW = baseViewW * (1.32 + Math.sin(now / 2600) * 0.04);
+      targetX = WORLD.width / 2 + Math.sin(now / 4300) * 46;
+      targetY = 440;
+    }
+
+    if (game.slowMotion) targetW *= 0.86;
+
+    // 시작할 때 전체 폭을 보여줬다가 빠르게 줌인합니다.
+    const intro = Math.max(0, 1 - (now - this.roundStartAt) / 1000);
+    targetW *= 1 + intro * 0.8;
+    targetW = clamp(targetW, 430, WORLD.width);
+
+    this.viewW += (targetW - this.viewW) * Math.min(1, dt * 2.6);
+    this.viewW = clamp(this.viewW, 430, WORLD.width);
+    this.scale = this.cssW / this.viewW;
+    this.viewH = this.cssH / this.scale;
+
+    if (game.state === 'running') {
+      targetY = this.focusY - this.viewH * 0.02;
+    } else if (game.state === 'finished') {
+      targetY = FINISH_Y + 60;
+    }
+
+    this.camX += (targetX - this.camX) * Math.min(1, dt * 4.2);
+    this.camY +=
+      (targetY - this.camY) * Math.min(1, dt * (game.state === 'finished' ? 7 : 5.2));
+
+    const halfW = this.viewW / 2;
+    const halfH = this.viewH / 2;
+    this.camX = clamp(this.camX, halfW, WORLD.width - halfW);
+    this.camY = clamp(this.camY, halfH, WORLD.height - halfH);
+
+    const amp = this.trauma * this.trauma * 14;
+    this.shakeX = Math.sin(now * 0.11) * amp;
+    this.shakeY = Math.cos(now * 0.13) * amp;
 
     ctx.save();
-    ctx.translate(this.ox, this.oy);
-    ctx.scale(scale, scale);
-    ctx.translate(0, -this.cameraY);
-
-    if (!useCover) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(2, 2, WORLD.width - 4, WORLD.height - 4, 30);
-      ctx.clip();
-    }
+    ctx.translate(this.cssW / 2 + this.shakeX, this.cssH / 2 + this.shakeY);
+    ctx.scale(this.scale, this.scale);
+    ctx.translate(-this.camX, -this.camY);
 
     this.drawBackground(now);
     this.drawStatic(game);
@@ -186,18 +268,11 @@ export class Renderer {
     this.drawFinishLine(now);
     this.drawConfetti();
 
-    if (!useCover) {
-      ctx.restore();
-
-      ctx.beginPath();
-      ctx.roundRect(2, 2, WORLD.width - 4, WORLD.height - 4, 30);
-      ctx.strokeStyle = 'rgba(120, 156, 255, 0.22)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    }
-
     ctx.restore();
 
+    if (game.slowMotion) this.drawSlowMotionVignette();
+
+    this.drawZoneLabel();
     this.drawWinnerBadges(game);
 
     if (this.flash > 0) {
@@ -207,106 +282,136 @@ export class Renderer {
     }
   }
 
+  private visible(x: number, y: number, pad = 80): boolean {
+    const left = this.camX - this.viewW / 2 - pad;
+    const right = this.camX + this.viewW / 2 + pad;
+    const top = this.camY - this.viewH / 2 - pad;
+    const bottom = this.camY + this.viewH / 2 + pad;
+    return x >= left && x <= right && y >= top && y <= bottom;
+  }
+
   private drawBackground(now: number): void {
     const ctx = this.ctx;
+    const left = this.camX - this.viewW / 2;
+    const right = this.camX + this.viewW / 2;
+    const top = this.camY - this.viewH / 2;
+    const bottom = this.camY + this.viewH / 2;
+
     const gradient = ctx.createLinearGradient(0, 0, 0, WORLD.height);
     gradient.addColorStop(0, '#0b1228');
-    gradient.addColorStop(0.5, '#080d1d');
+    gradient.addColorStop(0.35, '#080d1d');
+    gradient.addColorStop(0.7, '#0a0e20');
     gradient.addColorStop(1, '#100c22');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, WORLD.width, WORLD.height);
 
-    const t = now / 1000;
-    const glowA = ctx.createRadialGradient(
-      180 + Math.sin(t * 0.32) * 70,
-      300,
+    const threat = 0.5 + Math.sin(now / 900) * 0.08;
+    const glow = ctx.createRadialGradient(
+      this.camX,
+      this.camY,
       0,
-      220,
-      330,
-      440,
+      this.camX,
+      this.camY,
+      Math.max(this.viewW, this.viewH) * 0.75,
     );
-    glowA.addColorStop(0, 'rgba(66, 232, 255, 0.11)');
-    glowA.addColorStop(1, 'rgba(66, 232, 255, 0)');
-    ctx.fillStyle = glowA;
-    ctx.fillRect(0, 0, WORLD.width, 950);
+    glow.addColorStop(0, `rgba(66, 232, 255, ${0.055 * threat})`);
+    glow.addColorStop(0.55, 'rgba(255, 77, 157, 0.025)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(left - 20, top - 20, this.viewW + 40, this.viewH + 40);
 
-    const glowB = ctx.createRadialGradient(
-      660 + Math.cos(t * 0.27) * 60,
-      1240,
-      0,
-      620,
-      1260,
-      500,
-    );
-    glowB.addColorStop(0, 'rgba(255, 77, 157, 0.10)');
-    glowB.addColorStop(1, 'rgba(255, 77, 157, 0)');
-    ctx.fillStyle = glowB;
-    ctx.fillRect(0, 700, WORLD.width, WORLD.height - 700);
-
-    // 도트 그리드
-    ctx.fillStyle = 'rgba(150, 185, 255, 0.075)';
-    for (let x = 44; x < WORLD.width; x += 56) {
-      for (let y = 44; y < WORLD.height; y += 56) {
+    // 도트 그리드 (화면에 보이는 범위만)
+    ctx.fillStyle = 'rgba(150, 185, 255, 0.07)';
+    const gridStartX = Math.max(44, Math.floor(left / 56) * 56);
+    const gridEndX = Math.min(WORLD.width, right);
+    const gridStartY = Math.max(44, Math.floor(top / 56) * 56);
+    const gridEndY = Math.min(WORLD.height, bottom);
+    for (let x = gridStartX; x <= gridEndX; x += 56) {
+      for (let y = gridStartY; y <= gridEndY; y += 56) {
         ctx.fillRect(x, y, 1.6, 1.6);
       }
     }
 
-    // 섹션 구분
-    ctx.save();
-    for (const section of SECTIONS) {
-      if (section.y1 > 0) {
-        const line = ctx.createLinearGradient(20, 0, WORLD.width - 20, 0);
-        line.addColorStop(0, 'rgba(130, 165, 255, 0)');
-        line.addColorStop(0.5, 'rgba(130, 165, 255, 0.16)');
-        line.addColorStop(1, 'rgba(130, 165, 255, 0)');
-        ctx.fillStyle = line;
-        ctx.fillRect(20, section.y1 - 1, WORLD.width - 40, 2);
-      }
-
-      const mid = (section.y1 + section.y2) / 2;
-      ctx.save();
-      ctx.translate(62, Math.min(WORLD.height - 40, mid));
-      ctx.rotate(-Math.PI / 2);
-      ctx.font = `800 19px ${UI_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(160, 190, 255, 0.10)';
-      ctx.letterSpacing = '5px';
-      ctx.fillText(section.label, 0, 0);
-      ctx.restore();
+    // 플린코 구간 은은한 틴트
+    const plinkoBands = [
+      [720, 1120],
+      [1720, 2120],
+      [2720, 3120],
+      [4000, 4420],
+    ];
+    ctx.fillStyle = 'rgba(66, 232, 255, 0.023)';
+    for (const [y1, y2] of plinkoBands) {
+      if (y2 < top || y1 > bottom) continue;
+      ctx.fillRect(20, y1, WORLD.width - 40, y2 - y1);
     }
-    ctx.restore();
+
+    // 섹션 구분선
+    for (const section of SECTIONS) {
+      if (section.y1 <= 0) continue;
+      if (section.y1 < top - 20 || section.y1 > bottom + 20) continue;
+      const line = ctx.createLinearGradient(20, 0, WORLD.width - 20, 0);
+      line.addColorStop(0, 'rgba(130, 165, 255, 0)');
+      line.addColorStop(0.5, 'rgba(130, 165, 255, 0.18)');
+      line.addColorStop(1, 'rgba(130, 165, 255, 0)');
+      ctx.fillStyle = line;
+      ctx.fillRect(20, section.y1 - 1, WORLD.width - 40, 2);
+    }
 
     // 결승 존 틴트
-    const finishTint = ctx.createLinearGradient(0, 1390, 0, WORLD.height);
-    finishTint.addColorStop(0, 'rgba(255, 77, 157, 0)');
-    finishTint.addColorStop(1, 'rgba(255, 77, 157, 0.08)');
-    ctx.fillStyle = finishTint;
-    ctx.fillRect(20, 1390, WORLD.width - 40, WORLD.height - 1390);
+    if (bottom > 4420) {
+      const finishTint = ctx.createLinearGradient(0, 4420, 0, WORLD.height);
+      finishTint.addColorStop(0, 'rgba(255, 77, 157, 0)');
+      finishTint.addColorStop(0.7, 'rgba(255, 77, 157, 0.06)');
+      finishTint.addColorStop(1, 'rgba(255, 77, 157, 0.12)');
+      ctx.fillStyle = finishTint;
+      ctx.fillRect(20, 4420, WORLD.width - 40, WORLD.height - 4420);
+    }
+
+    // 액트 경계의 은은한 가로 광원
+    for (const y of [240, 1230, 2230, 3230, 4420, 4810]) {
+      if (y < top - 100 || y > bottom + 100) continue;
+      const band = ctx.createLinearGradient(0, y - 90, 0, y + 90);
+      band.addColorStop(0, 'rgba(66, 232, 255, 0)');
+      band.addColorStop(0.5, 'rgba(66, 232, 255, 0.035)');
+      band.addColorStop(1, 'rgba(66, 232, 255, 0)');
+      ctx.fillStyle = band;
+      ctx.fillRect(20, y - 90, WORLD.width - 40, 180);
+    }
   }
 
   private drawStatic(game: Game): void {
     const ctx = this.ctx;
 
     for (const wall of game.arena.walls) {
+      const bounds = wall.bounds;
+      if (
+        bounds.max.x < this.camX - this.viewW / 2 - 60 ||
+        bounds.min.x > this.camX + this.viewW / 2 + 60 ||
+        bounds.max.y < this.camY - this.viewH / 2 - 60 ||
+        bounds.min.y > this.camY + this.viewH / 2 + 60
+      ) {
+        continue;
+      }
+
       const v = wall.vertices;
       ctx.beginPath();
       ctx.moveTo(v[0].x, v[0].y);
       for (let i = 1; i < v.length; i += 1) ctx.lineTo(v[i].x, v[i].y);
       ctx.closePath();
 
-      const isTail = wall.position.y > 940;
+      const isFinish = wall.position.y > 4400;
       const fill = ctx.createLinearGradient(0, wall.position.y - 30, 0, wall.position.y + 30);
-      fill.addColorStop(0, isTail ? '#23335f' : '#1b2748');
-      fill.addColorStop(1, isTail ? '#16203d' : '#131c36');
+      fill.addColorStop(0, isFinish ? '#23335f' : '#1b2748');
+      fill.addColorStop(1, isFinish ? '#16203d' : '#131c36');
       ctx.fillStyle = fill;
       ctx.fill();
-      ctx.strokeStyle = isTail ? 'rgba(120, 190, 255, 0.34)' : 'rgba(105, 140, 220, 0.30)';
+      ctx.strokeStyle = isFinish ? 'rgba(120, 190, 255, 0.34)' : 'rgba(105, 140, 220, 0.3)';
       ctx.lineWidth = 1.6;
       ctx.stroke();
     }
 
     for (const peg of game.arena.pegs) {
+      if (!this.visible(peg.position.x, peg.position.y, 40)) continue;
       ctx.beginPath();
       ctx.arc(peg.position.x, peg.position.y, 7, 0, TAU);
       ctx.fillStyle = '#1c2a50';
@@ -321,22 +426,24 @@ export class Renderer {
       ctx.fill();
     }
 
-    game.arena.bumpers.forEach((bumper, index) => {
+    game.arena.bumpers.forEach((body, index) => {
       const spec = game.arena.bumperSpecs[index];
-      const x = bumper.position.x;
-      const y = bumper.position.y;
-      const r = spec.r;
-      const flash = this.bumperFlash.get(bumper.id) ?? 0;
+      if (!this.visible(body.position.x, body.position.y, spec.r + 80)) return;
+
+      const x = body.position.x;
+      const y = body.position.y;
+      const flash = this.bumperFlash.get(body.id) ?? 0;
+      const r = spec.r * (1 + flash * 0.08);
       const color = `hsl(${spec.hue} 95% 66%)`;
 
-      const glow = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * (1.6 + flash * 0.6));
+      const glow = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * (1.7 + flash * 0.7));
       glow.addColorStop(0, color);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.save();
-      ctx.globalAlpha = 0.16 + flash * 0.3;
+      ctx.globalAlpha = 0.16 + flash * 0.32;
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(x, y, r * (1.6 + flash * 0.6), 0, TAU);
+      ctx.arc(x, y, r * (1.7 + flash * 0.7), 0, TAU);
       ctx.fill();
       ctx.restore();
 
@@ -355,28 +462,51 @@ export class Renderer {
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(x - r * 0.28, y - r * 0.32, r * 0.16, 0, TAU);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.arc(x - r * 0.28, y - r * 0.32, Math.max(2, r * 0.14), 0, TAU);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
       ctx.fill();
 
       if (flash > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = flash * 0.65;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2 + flash * 5;
         ctx.beginPath();
-        ctx.arc(x, y, r + 4 + flash * 8, 0, TAU);
-        ctx.strokeStyle = `rgba(255, 255, 255, ${flash * 0.7})`;
-        ctx.lineWidth = 2;
+        ctx.arc(x, y, spec.r + (1 - flash) * 120, 0, TAU);
         ctx.stroke();
+        ctx.restore();
       }
     });
   }
 
   private drawPropellers(game: Game): void {
     const ctx = this.ctx;
+
     for (const prop of game.arena.propellers) {
       const { spec } = prop;
+      if (!this.visible(spec.x, spec.y, spec.length / 2 + 60)) continue;
+
       ctx.save();
       ctx.translate(spec.x, spec.y);
-      ctx.rotate(prop.angle);
 
+      if (Math.abs(spec.speed) >= 4) {
+        ctx.save();
+        ctx.rotate(prop.angle - Math.sign(spec.speed) * 0.16);
+        ctx.globalAlpha = 0.16;
+        ctx.fillStyle = '#65e8ff';
+        ctx.beginPath();
+        ctx.roundRect(
+          -spec.length / 2,
+          -spec.thickness / 2,
+          spec.length,
+          spec.thickness,
+          spec.thickness / 2,
+        );
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.rotate(prop.angle);
       ctx.shadowColor = 'rgba(80, 226, 255, 0.9)';
       ctx.shadowBlur = 22;
       const blade = ctx.createLinearGradient(-spec.length / 2, 0, spec.length / 2, 0);
@@ -400,11 +530,6 @@ export class Renderer {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
       ctx.lineWidth = 1.2;
       ctx.stroke();
-
-      ctx.fillStyle = 'rgba(11, 20, 42, 0.55)';
-      ctx.beginPath();
-      ctx.roundRect(-spec.length / 2 + 8, -2, spec.length - 16, 4, 2);
-      ctx.fill();
       ctx.restore();
 
       ctx.beginPath();
@@ -430,13 +555,37 @@ export class Renderer {
       .sort((a, b) => Number(winners.has(a)) - Number(winners.has(b)));
 
     for (const ball of ordered) {
+      if (!this.visible(ball.body.position.x, ball.body.position.y, 50)) continue;
       const sprite = this.getBallSprite(ball.color);
       const size = sprite.width;
       ctx.drawImage(sprite, ball.body.position.x - size / 2, ball.body.position.y - size / 2);
+
+      // 외곽 블러 없이 선명한 색 링만 표시합니다.
+      ctx.beginPath();
+      ctx.arc(ball.body.position.x, ball.body.position.y, BALL_RADIUS, 0, TAU);
+      ctx.strokeStyle = ball.color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    for (const ball of ordered) {
+      if (!this.visible(ball.body.position.x, ball.body.position.y, 50)) continue;
+      const label = String(ball.index);
+      const fontSize = label.length >= 3 ? BALL_RADIUS * 2.12 : BALL_RADIUS * 2.56;
+      ctx.font = `800 ${fontSize}px ${UI_FONT}`;
+      ctx.lineWidth = Math.max(1.6, BALL_RADIUS * 0.14);
+      ctx.strokeStyle = 'rgba(5, 9, 20, 0.78)';
+      ctx.strokeText(label, ball.body.position.x, ball.body.position.y + 0.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(label, ball.body.position.x, ball.body.position.y + 0.5);
     }
   }
 
   private drawFinishLine(now: number): void {
+    if (!this.visible(420, FINISH_Y, 300)) return;
     const ctx = this.ctx;
     const x1 = 192;
     const x2 = 648;
@@ -460,7 +609,7 @@ export class Renderer {
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.17)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
     ctx.font = `800 18px ${UI_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -468,14 +617,15 @@ export class Renderer {
     ctx.fillText('FINISH', 420, y + 30);
     ctx.letterSpacing = '0px';
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.font = `900 54px ${UI_FONT}`;
-    ctx.fillText('BBobGi', 420, 1580);
+    ctx.fillText('BBobGi', 420, 5245);
   }
 
   private drawConfetti(): void {
     const ctx = this.ctx;
     for (const p of this.confetti) {
+      if (!this.visible(p.x, p.y, 30)) continue;
       const alpha = Math.max(0, Math.min(1, p.life / 0.6));
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -487,19 +637,62 @@ export class Renderer {
     }
   }
 
+  private drawSlowMotionVignette(): void {
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const inner = Math.min(this.cssW, this.cssH) * 0.3;
+    const outer = Math.max(this.cssW, this.cssH) * 0.8;
+    const vignette = ctx.createRadialGradient(
+      this.cssW / 2,
+      this.cssH / 2,
+      inner,
+      this.cssW / 2,
+      this.cssH / 2,
+      outer,
+    );
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.44)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, this.cssW, this.cssH);
+  }
+
+  private drawZoneLabel(): void {
+    const section =
+      SECTIONS.find((item) => this.camY >= item.y1 && this.camY < item.y2) ??
+      SECTIONS[SECTIONS.length - 1];
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 10px ${UI_FONT}`;
+    ctx.letterSpacing = '2.4px';
+    ctx.fillStyle = 'rgba(190, 210, 255, 0.42)';
+    ctx.fillText(section.label, 18, this.cssH - 16);
+    ctx.letterSpacing = '0px';
+  }
+
   private drawWinnerBadges(game: Game): void {
     if (game.state !== 'finished' || game.winners.length === 0) return;
     const ctx = this.ctx;
     const now = performance.now();
 
     game.winners.forEach((ball, index) => {
-      const x = this.ox + ball.body.position.x * this.scale;
-      const y = this.oy + (ball.body.position.y - this.cameraY) * this.scale;
-      const pulse = 1 + Math.sin(now / 220 + index * 0.8) * 0.13;
+      const x =
+        this.cssW / 2 +
+        (ball.body.position.x - this.camX) * this.scale +
+        this.shakeX;
+      const y =
+        this.cssH / 2 +
+        (ball.body.position.y - this.camY) * this.scale +
+        this.shakeY;
+      if (x < -40 || x > this.cssW + 40 || y < -40 || y > this.cssH + 40) return;
+
+      const pulse = 1 + Math.sin(now / 210 + index * 0.8) * 0.14;
+      const base = BALL_RADIUS * this.scale;
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(x, y, 13 * pulse, 0, TAU);
+      ctx.arc(x, y, (base + 5) * pulse, 0, TAU);
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2.4;
       ctx.shadowColor = ball.color;
@@ -507,7 +700,7 @@ export class Renderer {
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(x, y, 17.5 * pulse, 0, TAU);
+      ctx.arc(x, y, (base + 9) * pulse, 0, TAU);
       ctx.globalAlpha = 0.55;
       ctx.strokeStyle = ball.color;
       ctx.lineWidth = 1.6;
@@ -521,25 +714,13 @@ export class Renderer {
     if (cached) return cached;
 
     const r = BALL_RADIUS;
-    const size = Math.ceil(r * 8);
+    const size = Math.ceil(r * 3.2);
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
     const g = canvas.getContext('2d');
     if (!g) throw new Error('Sprite context is unavailable.');
     const cx = size / 2;
-
-    g.save();
-    g.globalAlpha = 0.34;
-    const glow = g.createRadialGradient(cx, cx, r * 0.4, cx, cx, r * 3.4);
-    glow.addColorStop(0, color);
-    glow.addColorStop(0.55, color);
-    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    g.fillStyle = glow;
-    g.beginPath();
-    g.arc(cx, cx, r * 3.4, 0, TAU);
-    g.fill();
-    g.restore();
 
     g.save();
     g.beginPath();
@@ -554,8 +735,8 @@ export class Renderer {
       r * 1.15,
     );
     body.addColorStop(0, '#ffffff');
-    body.addColorStop(0.32, color);
-    body.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+    body.addColorStop(0.3, color);
+    body.addColorStop(1, 'rgba(0, 0, 0, 0.58)');
     g.fillStyle = body;
     g.fillRect(0, 0, size, size);
     g.restore();
@@ -567,7 +748,7 @@ export class Renderer {
     g.stroke();
 
     g.beginPath();
-    g.arc(cx - r * 0.34, cx - r * 0.4, r * 0.28, 0, TAU);
+    g.arc(cx - r * 0.34, cx - r * 0.4, r * 0.24, 0, TAU);
     g.fillStyle = 'rgba(255, 255, 255, 0.85)';
     g.fill();
 
