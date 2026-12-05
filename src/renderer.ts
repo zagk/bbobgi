@@ -359,38 +359,38 @@ export class Renderer {
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // 구간 경계
+    // 구간 경계 (위에서 아래로)
     for (const sectionY of [240, 1230, 2230, 3230, 4000, 4420, 4810]) {
-      const mx = x0 + (sectionY / WORLD.height) * trackW;
+      const my = y0 + (sectionY / WORLD.height) * trackH;
       ctx.strokeStyle = 'rgba(120, 150, 255, 0.08)';
       ctx.beginPath();
-      ctx.moveTo(mx, y0);
-      ctx.lineTo(mx, y1);
+      ctx.moveTo(x0, my);
+      ctx.lineTo(x1, my);
       ctx.stroke();
     }
 
     // 결승선
-    const finishX = x0 + (FINISH_Y / WORLD.height) * trackW;
+    const finishY = y0 + (FINISH_Y / WORLD.height) * trackH;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(finishX, y0 + 1);
-    ctx.lineTo(finishX, y1 - 1);
+    ctx.moveTo(x0 + 1, finishY);
+    ctx.lineTo(x1 - 1, finishY);
     ctx.stroke();
 
     // 현재 카메라 영역
     const viewX1 =
       x0 +
-      (clamp(this.camY - this.viewH / 2, 0, WORLD.height) / WORLD.height) * trackW;
+      (clamp(this.camX - this.viewW / 2, 0, WORLD.width) / WORLD.width) * trackW;
     const viewX2 =
       x0 +
-      (clamp(this.camY + this.viewH / 2, 0, WORLD.height) / WORLD.height) * trackW;
+      (clamp(this.camX + this.viewW / 2, 0, WORLD.width) / WORLD.width) * trackW;
     const viewY1 =
       y0 +
-      (clamp(this.camX - this.viewW / 2, 0, WORLD.width) / WORLD.width) * trackH;
+      (clamp(this.camY - this.viewH / 2, 0, WORLD.height) / WORLD.height) * trackH;
     const viewY2 =
       y0 +
-      (clamp(this.camX + this.viewW / 2, 0, WORLD.width) / WORLD.width) * trackH;
+      (clamp(this.camY + this.viewH / 2, 0, WORLD.height) / WORLD.height) * trackH;
     const vw = Math.max(1, viewX2 - viewX1);
     const vh = Math.max(1, viewY2 - viewY1);
 
@@ -402,10 +402,10 @@ export class Renderer {
 
     // 공 위치
     for (const ball of game.balls) {
-      const bx = x0 + (ball.body.position.y / WORLD.height) * trackW;
-      const by = y0 + (ball.body.position.x / WORLD.width) * trackH;
+      const bx = x0 + (ball.body.position.x / WORLD.width) * trackW;
+      const by = y0 + (ball.body.position.y / WORLD.height) * trackH;
       ctx.beginPath();
-      ctx.arc(bx, by, 1.5, 0, TAU);
+      ctx.arc(bx, by, 1.7, 0, TAU);
       ctx.fillStyle = ball.color;
       ctx.fill();
       if (ball.finished) {
