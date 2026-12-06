@@ -193,12 +193,14 @@ export const MOVING_BUMPERS: MovingBumperSpec[] = [
 ];
 
 /* ------------------- FINISH GATE (상하 이동 가로 막대) ------------------- */
-/* 좌우 이동 범퍼 위 300px 구간에서 위아래로 왕복하는 가로 막대 3개 */
+/* 좌우 이동 범퍼 위 300px 구간에 간격을 두고 배치된 짧은 가로 막대 5개 */
 
 export const MOVING_BARS: MovingBarSpec[] = [
-  { x: 225, y: 4890, length: 210, thickness: 16, hue: 190, travel: 60, speed: 1.25, phase: 0 },
-  { x: 420, y: 4970, length: 240, thickness: 16, hue: 190, travel: 65, speed: -1.45, phase: 1.9 },
-  { x: 615, y: 5045, length: 210, thickness: 16, hue: 190, travel: 55, speed: 1.1, phase: 3.6 },
+  { x: 120, y: 4960, length: 80, thickness: 10, hue: 190, travel: 85, speed: 1.2, phase: 0 },
+  { x: 270, y: 4960, length: 80, thickness: 10, hue: 190, travel: 95, speed: -1.45, phase: 1.25 },
+  { x: 420, y: 4960, length: 80, thickness: 10, hue: 190, travel: 90, speed: 1.6, phase: 2.5 },
+  { x: 570, y: 4960, length: 80, thickness: 10, hue: 190, travel: 95, speed: -1.25, phase: 3.75 },
+  { x: 720, y: 4960, length: 80, thickness: 10, hue: 190, travel: 85, speed: 1.05, phase: 5.0 },
 ];
 
 /* ----------------------- FINISH BUMPER FIELD ------------------------ */
