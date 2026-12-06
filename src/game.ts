@@ -376,14 +376,15 @@ export class Game {
     }
   }
 
-  /** 좌우로 움직이는 결승 게이트 범퍼를 현재 시뮬레이션 시간에 맞춰 이동합니다. */
+  /** 결승 게이트의 이동 범퍼를 현재 시뮬레이션 시간에 맞춰 이동합니다. */
   private moveSliders(): void {
     const t = this.elapsedMs / 1000;
     for (const slider of this.arena.sliders) {
       const { spec, body } = slider;
+      const offset = Math.sin(t * spec.speed + spec.phase) * spec.travel;
       Body.setPosition(body, {
-        x: spec.x + Math.sin(t * spec.speed + spec.phase) * spec.travel,
-        y: spec.y,
+        x: spec.axis === 'y' ? spec.x : spec.x + offset,
+        y: spec.axis === 'y' ? spec.y + offset : spec.y,
       });
     }
   }
@@ -459,7 +460,7 @@ export class Game {
     const minX = 20 + radius + 2;
     const maxX = WORLD.width - 20 - radius - 2;
     const minY = radius + 10;
-    const maxY = 5500 - radius;
+    const maxY = 5800 - radius;
     const chuteMinX = 190 + radius;
     const chuteMaxX = 650 - radius;
 
@@ -472,7 +473,7 @@ export class Game {
       let vy = v.y;
       let corrected = false;
 
-      if (y > 5180) {
+      if (y > 5480) {
         if (x < chuteMinX) {
           x = chuteMinX;
           vx = Math.abs(vx) * 0.4 + 1;

@@ -13,12 +13,14 @@ export interface BumperSpec {
 }
 
 export interface MovingBumperSpec extends BumperSpec {
-  /** 좌우로 움직이는 폭(px) */
+  /** 왕복 이동 폭(px) */
   travel: number;
   /** rad/s, 음수면 반대 방향 */
   speed: number;
   /** 시작 위상(rad) */
   phase: number;
+  /** 이동 축. 기본은 좌우('x'), 'y'면 위아래로 왕복 */
+  axis?: 'x' | 'y';
 }
 
 export interface PropellerSpec {
@@ -154,20 +156,29 @@ propeller(640, 3820, 280, 16, -3.0);
 
 export const DENSE_FINISH_BUMPERS: BumperSpec[] = [
   // 가운데 1개 + 좌우 대칭 2쌍 = 총 5개
-  { x: 420, y: 5135, r: 22, hue: 190, power: 6.0 },
-  { x: 240, y: 5205, r: 16, hue: 330, power: 5.6 },
-  { x: 600, y: 5205, r: 16, hue: 330, power: 5.6 },
-  { x: 340, y: 5250, r: 14, hue: 270, power: 5.4 },
-  { x: 500, y: 5250, r: 14, hue: 270, power: 5.4 },
+  { x: 420, y: 5435, r: 22, hue: 190, power: 6.0 },
+  { x: 240, y: 5505, r: 16, hue: 330, power: 5.6 },
+  { x: 600, y: 5505, r: 16, hue: 330, power: 5.6 },
+  { x: 340, y: 5550, r: 14, hue: 270, power: 5.4 },
+  { x: 500, y: 5550, r: 14, hue: 270, power: 5.4 },
 ];
 
 /* --------------------- FINISH GATE (좌우 이동 범퍼) ------------------- */
 /* 결승선 위 300px 구간에서 좌우로 왕복하는 범퍼 3개 */
 
 export const MOVING_BUMPERS: MovingBumperSpec[] = [
-  { x: 420, y: 4870, r: 36, hue: 190, power: 7.0, travel: 200, speed: 1.4, phase: 0 },
-  { x: 420, y: 4970, r: 32, hue: 330, power: 6.6, travel: 180, speed: -1.15, phase: Math.PI * 0.7 },
-  { x: 420, y: 5070, r: 28, hue: 45, power: 6.2, travel: 210, speed: 1.65, phase: Math.PI * 1.4 },
+  { x: 420, y: 5170, r: 36, hue: 190, power: 7.0, travel: 200, speed: 1.4, phase: 0 },
+  { x: 420, y: 5270, r: 32, hue: 330, power: 6.6, travel: 180, speed: -1.15, phase: Math.PI * 0.7 },
+  { x: 420, y: 5370, r: 28, hue: 45, power: 6.2, travel: 210, speed: 1.65, phase: Math.PI * 1.4 },
+];
+
+/* ------------------- FINISH GATE (상하 이동 범퍼) ------------------- */
+/* 좌우 이동 범퍼 위 300px 구간에 가로로 3개 배치, 위아래로 왕복 */
+
+export const VERTICAL_MOVING_BUMPERS: MovingBumperSpec[] = [
+  { x: 240, y: 4960, r: 34, hue: 270, power: 6.8, travel: 90, speed: 1.3, phase: 0, axis: 'y' },
+  { x: 420, y: 4960, r: 38, hue: 160, power: 7.0, travel: 95, speed: -1.5, phase: 1.7, axis: 'y' },
+  { x: 600, y: 4960, r: 34, hue: 270, power: 6.8, travel: 85, speed: 1.1, phase: 3.4, axis: 'y' },
 ];
 
 /* ----------------------- FINISH BUMPER FIELD ------------------------ */
@@ -192,9 +203,9 @@ propeller(320, 4690, 100, 12, 6.4);
 /* ------------------- FINISH LINE JUST ABOVE ------------------------- */
 /* 결승선 바로 위의 마지막 범퍼 + 초고속 소형 프로펠러 */
 
-bumper(300, 5190, 20, 330, 7.2);
-bumper(540, 5190, 20, 190, 7.2);
-propeller(420, 5235, 90, 12, 7.0);
+bumper(300, 5490, 20, 330, 7.2);
+bumper(540, 5490, 20, 190, 7.2);
+propeller(420, 5535, 90, 12, 7.0);
 
 /* ----------------------------- PLINKO ------------------------------ */
 
@@ -228,11 +239,11 @@ addWaist(3120);
 
 WALLS.push(
   // 결승 펀널
-  { x1: 20, y1: 5110, x2: 190, y2: 5180 },
-  { x1: 820, y1: 5110, x2: 650, y2: 5180 },
+  { x1: 20, y1: 5410, x2: 190, y2: 5480 },
+  { x1: 820, y1: 5410, x2: 650, y2: 5480 },
   // 결승 슈트
-  { x1: 180, y1: 5180, x2: 180, y2: 5550 },
-  { x1: 660, y1: 5180, x2: 660, y2: 5550 },
+  { x1: 180, y1: 5480, x2: 180, y2: 5850 },
+  { x1: 660, y1: 5480, x2: 660, y2: 5850 },
 );
 
 const WALL_OPTIONS: Matter.IChamferableBodyDefinition = {
@@ -308,15 +319,16 @@ function randomizePegRows(): PegRowSpec[] {
 
 export function createArena(randomize = false): Arena {
   const baseBumpers = randomize ? randomizeBumpers() : BUMPERS;
+  const movingSpecs = [...MOVING_BUMPERS, ...VERTICAL_MOVING_BUMPERS];
   const staticBumperSpecs = [...baseBumpers, ...DENSE_FINISH_BUMPERS];
-  const bumperSpecs: BumperSpec[] = [...staticBumperSpecs, ...MOVING_BUMPERS];
+  const bumperSpecs: BumperSpec[] = [...staticBumperSpecs, ...movingSpecs];
   const propellerSpecs = randomize ? randomizePropellers() : PROPELLERS;
   const pegRowSpecs = randomize ? randomizePegRows() : PEG_ROWS;
 
   const walls: Matter.Body[] = [
     Bodies.rectangle(10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
     Bodies.rectangle(WORLD.width - 10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
-    Bodies.rectangle(WORLD.width / 2, 5520, WORLD.width, 40, {
+    Bodies.rectangle(WORLD.width / 2, 5820, WORLD.width, 40, {
       ...WALL_OPTIONS,
       friction: 0.4,
       restitution: 0.05,
@@ -336,7 +348,7 @@ export function createArena(randomize = false): Arena {
     });
 
   const staticBumpers = staticBumperSpecs.map(bumperBody);
-  const sliders = MOVING_BUMPERS.map((spec) => ({ spec, body: bumperBody(spec) }));
+  const sliders = movingSpecs.map((spec) => ({ spec, body: bumperBody(spec) }));
   const bumpers = [...staticBumpers, ...sliders.map((slider) => slider.body)];
 
   const pegSpecs: Array<{ x: number; y: number; r: number }> = [];
