@@ -304,10 +304,11 @@ export class Renderer {
     ctx.translate(-this.camX, -this.camY);
 
     this.drawBackground(now);
+    // 결승선은 범퍼·공보다 뒤(아래 레이어)에 그립니다.
+    this.drawFinishLine(now);
     this.drawStatic(game);
     this.drawPropellers(game);
     this.drawBalls(game);
-    this.drawFinishLine(now);
     this.drawConfetti();
 
     ctx.restore();
