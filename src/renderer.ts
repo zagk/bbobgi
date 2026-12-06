@@ -598,11 +598,6 @@ export class Renderer {
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(x - r * 0.28, y - r * 0.32, Math.max(2, r * 0.14), 0, TAU);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
-      ctx.fill();
-
       if (flash > 0.02) {
         ctx.save();
         ctx.globalAlpha = flash * (0.4 + strength * 0.4);
