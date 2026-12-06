@@ -93,23 +93,6 @@
             </div>
           </div>
 
-          <div class="field">
-            <div class="field-head">
-              <label for="bumper-bonus">랜덤 최대치</label>
-            </div>
-            <input
-              class="num-input"
-              id="bumper-bonus"
-              type="number"
-              min="0"
-              max="30"
-              step="1"
-              value="10"
-              inputmode="numeric"
-            />
-          </div>
-          <p class="strength-hint">실제 힘 = 기본값(5.2~8.2) + 0~랜덤 최대치</p>
-
           <div class="legend">
             <p>MAP ELEMENTS</p>
             <ul>
@@ -126,15 +109,6 @@
               <div class="minimap-head"><span>전체 맵</span><span>출발 ↓ 결승</span></div>
               <canvas id="minimap" aria-label="전체 맵 미니맵"></canvas>
             </div>
-            <button
-              class="dense-toggle"
-              id="dense-finish-toggle"
-              type="button"
-              aria-pressed="false"
-            >
-              <span>결승선 앞 범퍼 많이</span>
-              <span class="dense-switch" aria-hidden="true"><i></i></span>
-            </button>
             <button class="map-btn" id="random-map-btn" type="button">
               <span aria-hidden="true">🎲</span> 무작위 맵
             </button>

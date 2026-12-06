@@ -33,8 +33,6 @@ const hudTime = $('#hud-time');
 const soundBtn = $<HTMLButtonElement>('#sound-btn');
 const slowmoBadge = $('#slowmo-badge');
 const randomMapBtn = $<HTMLButtonElement>('#random-map-btn');
-const denseFinishToggle = $<HTMLButtonElement>('#dense-finish-toggle');
-const bonusInput = $<HTMLInputElement>('#bumper-bonus');
 const countdown = $('#countdown');
 const countdownNum = $('#countdown-num');
 const countdownSub = $('#countdown-sub');
@@ -46,7 +44,6 @@ let lastHudKey = '';
 let lastSlowMotion = false;
 let lastState = 'idle';
 let lastCountdown = 0;
-let denseFinish = false;
 let resultTimer: number | undefined;
 let goTimer: number | undefined;
 
@@ -255,10 +252,6 @@ function startRound(): void {
   const wins = winnerCount();
   winInput.value = String(wins);
 
-  const bonusRaw = Number.parseFloat(bonusInput.value);
-  const bonus = clamp(Number.isFinite(bonusRaw) ? bonusRaw : 10, 0, 30);
-  bonusInput.value = String(bonus);
-
   startBtn.disabled = true;
   startBtn.textContent = '준비 중…';
   countdown.hidden = false;
@@ -269,7 +262,7 @@ function startRound(): void {
   lastState = 'placing';
   lastCountdown = 0;
 
-  game.start(balls, wins, bonus);
+  game.start(balls, wins);
 }
 
 function resetIdleUI(): void {
@@ -301,22 +294,6 @@ randomMapBtn.addEventListener('click', () => {
   sfx.click();
   resetIdleUI();
   game.randomizeMap();
-});
-
-denseFinishToggle.addEventListener('click', () => {
-  denseFinish = !denseFinish;
-  denseFinishToggle.classList.toggle('on', denseFinish);
-  denseFinishToggle.setAttribute('aria-pressed', String(denseFinish));
-  sfx.unlock();
-  sfx.click();
-  resetIdleUI();
-  game.setDenseFinish(denseFinish);
-});
-
-bonusInput.addEventListener('change', () => {
-  const raw = Number.parseFloat(bonusInput.value);
-  const value = clamp(Number.isFinite(raw) ? raw : 10, 0, 30);
-  bonusInput.value = String(value);
 });
 
 ballRange.addEventListener('input', syncInputs);

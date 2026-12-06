@@ -61,8 +61,6 @@ export class Game {
   slowMotion = false;
   climax = false;
   ballCount = 0;
-  denseFinish = false;
-  currentRandom = false;
   bumperBonusMax = BUMPER_POWER_BONUS_MAX;
   bumperPowerMax = 18.2;
 
@@ -109,14 +107,9 @@ export class Game {
     requestAnimationFrame(this.frame);
   }
 
-  start(
-    ballCount: number,
-    winnerCount: number,
-    bumperBonusMax = this.bumperBonusMax,
-  ): void {
+  start(ballCount: number, winnerCount: number): void {
     const total = clamp(Math.round(ballCount), MIN_BALLS, MAX_BALLS);
     this.winnerCount = clamp(Math.round(winnerCount), 1, total);
-    this.bumperBonusMax = clamp(bumperBonusMax, 0, 30);
     this.updateBumperPowerMax();
     this.clearBalls();
     this.finishOrder = [];
@@ -191,17 +184,10 @@ export class Game {
     this.rebuildArena(true);
   }
 
-  setDenseFinish(enabled: boolean): void {
-    if (this.denseFinish === enabled) return;
-    this.denseFinish = enabled;
-    this.rebuildArena(this.currentRandom);
-  }
-
   private rebuildArena(random: boolean): void {
     this.clearBalls();
     Composite.remove(this.engine.world, this.arena.parts);
-    this.currentRandom = random;
-    this.arena = createArena(random, this.denseFinish);
+    this.arena = createArena(random);
     Composite.add(this.engine.world, this.arena.parts);
 
     this.propByBody.clear();

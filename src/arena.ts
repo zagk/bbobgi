@@ -287,11 +287,9 @@ function randomizePegRows(): PegRowSpec[] {
   }));
 }
 
-export function createArena(randomize = false, denseFinish = false): Arena {
+export function createArena(randomize = false): Arena {
   const baseBumpers = randomize ? randomizeBumpers() : BUMPERS;
-  const bumperSpecs = denseFinish
-    ? [...baseBumpers, ...DENSE_FINISH_BUMPERS]
-    : baseBumpers;
+  const bumperSpecs = [...baseBumpers, ...DENSE_FINISH_BUMPERS];
   const propellerSpecs = randomize ? randomizePropellers() : PROPELLERS;
   const pegRowSpecs = randomize ? randomizePegRows() : PEG_ROWS;
 
