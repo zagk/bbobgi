@@ -154,20 +154,20 @@ propeller(640, 3820, 280, 16, -3.0);
 
 export const DENSE_FINISH_BUMPERS: BumperSpec[] = [
   // 가운데 1개 + 좌우 대칭 2쌍 = 총 5개
-  { x: 420, y: 5035, r: 22, hue: 190, power: 6.0 },
-  { x: 240, y: 5105, r: 16, hue: 330, power: 5.6 },
-  { x: 600, y: 5105, r: 16, hue: 330, power: 5.6 },
-  { x: 340, y: 5150, r: 14, hue: 270, power: 5.4 },
-  { x: 500, y: 5150, r: 14, hue: 270, power: 5.4 },
+  { x: 420, y: 5135, r: 22, hue: 190, power: 6.0 },
+  { x: 240, y: 5205, r: 16, hue: 330, power: 5.6 },
+  { x: 600, y: 5205, r: 16, hue: 330, power: 5.6 },
+  { x: 340, y: 5250, r: 14, hue: 270, power: 5.4 },
+  { x: 500, y: 5250, r: 14, hue: 270, power: 5.4 },
 ];
 
 /* --------------------- FINISH GATE (좌우 이동 범퍼) ------------------- */
-/* 결승선 위 200px 구간에서 좌우로 왕복하는 범퍼 3개 */
+/* 결승선 위 300px 구간에서 좌우로 왕복하는 범퍼 3개 */
 
 export const MOVING_BUMPERS: MovingBumperSpec[] = [
-  { x: 420, y: 4860, r: 36, hue: 190, power: 7.0, travel: 200, speed: 1.4, phase: 0 },
-  { x: 420, y: 4930, r: 32, hue: 330, power: 6.6, travel: 180, speed: -1.15, phase: Math.PI * 0.7 },
-  { x: 420, y: 5000, r: 28, hue: 45, power: 6.2, travel: 210, speed: 1.65, phase: Math.PI * 1.4 },
+  { x: 420, y: 4870, r: 36, hue: 190, power: 7.0, travel: 200, speed: 1.4, phase: 0 },
+  { x: 420, y: 4970, r: 32, hue: 330, power: 6.6, travel: 180, speed: -1.15, phase: Math.PI * 0.7 },
+  { x: 420, y: 5070, r: 28, hue: 45, power: 6.2, travel: 210, speed: 1.65, phase: Math.PI * 1.4 },
 ];
 
 /* ----------------------- FINISH BUMPER FIELD ------------------------ */
@@ -192,9 +192,9 @@ propeller(320, 4690, 100, 12, 6.4);
 /* ------------------- FINISH LINE JUST ABOVE ------------------------- */
 /* 결승선 바로 위의 마지막 범퍼 + 초고속 소형 프로펠러 */
 
-bumper(300, 5090, 20, 330, 7.2);
-bumper(540, 5090, 20, 190, 7.2);
-propeller(420, 5135, 90, 12, 7.0);
+bumper(300, 5190, 20, 330, 7.2);
+bumper(540, 5190, 20, 190, 7.2);
+propeller(420, 5235, 90, 12, 7.0);
 
 /* ----------------------------- PLINKO ------------------------------ */
 
@@ -228,11 +228,11 @@ addWaist(3120);
 
 WALLS.push(
   // 결승 펀널
-  { x1: 20, y1: 5010, x2: 190, y2: 5080 },
-  { x1: 820, y1: 5010, x2: 650, y2: 5080 },
+  { x1: 20, y1: 5110, x2: 190, y2: 5180 },
+  { x1: 820, y1: 5110, x2: 650, y2: 5180 },
   // 결승 슈트
-  { x1: 180, y1: 5080, x2: 180, y2: 5450 },
-  { x1: 660, y1: 5080, x2: 660, y2: 5450 },
+  { x1: 180, y1: 5180, x2: 180, y2: 5550 },
+  { x1: 660, y1: 5180, x2: 660, y2: 5550 },
 );
 
 const WALL_OPTIONS: Matter.IChamferableBodyDefinition = {
@@ -316,7 +316,7 @@ export function createArena(randomize = false): Arena {
   const walls: Matter.Body[] = [
     Bodies.rectangle(10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
     Bodies.rectangle(WORLD.width - 10, WORLD.height / 2, 20, WORLD.height, WALL_OPTIONS),
-    Bodies.rectangle(WORLD.width / 2, 5420, WORLD.width, 40, {
+    Bodies.rectangle(WORLD.width / 2, 5520, WORLD.width, 40, {
       ...WALL_OPTIONS,
       friction: 0.4,
       restitution: 0.05,

@@ -27,7 +27,7 @@ const SECTIONS = [
   { y1: 3230, y2: 4000, label: 'GAUNTLET' },
   { y1: 4000, y2: 4420, label: 'FINAL PLINKO' },
   { y1: 4420, y2: 4810, label: 'LAST CHANCE' },
-  { y1: 4810, y2: 5450, label: 'FINISH' },
+  { y1: 4810, y2: 5550, label: 'FINISH' },
 ];
 
 function clamp(value: number, min: number, max: number): number {
@@ -753,7 +753,7 @@ export class Renderer {
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.font = `900 54px ${UI_FONT}`;
-    ctx.fillText('BBobGi', 420, 5395);
+    ctx.fillText('BBobGi', 420, 5495);
   }
 
   private drawConfetti(): void {

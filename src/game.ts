@@ -459,7 +459,7 @@ export class Game {
     const minX = 20 + radius + 2;
     const maxX = WORLD.width - 20 - radius - 2;
     const minY = radius + 10;
-    const maxY = 5400 - radius;
+    const maxY = 5500 - radius;
     const chuteMinX = 190 + radius;
     const chuteMaxX = 650 - radius;
 
@@ -472,7 +472,7 @@ export class Game {
       let vy = v.y;
       let corrected = false;
 
-      if (y > 5080) {
+      if (y > 5180) {
         if (x < chuteMinX) {
           x = chuteMinX;
           vx = Math.abs(vx) * 0.4 + 1;
