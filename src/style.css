@@ -49,6 +49,7 @@ button {
 }
 
 .app {
+  height: 100vh;
   height: 100dvh;
   max-width: 1240px;
   margin: 0 auto;
@@ -1104,12 +1105,19 @@ input:focus-visible {
   .panel {
     flex: 0 0 auto;
     width: 100%;
+    max-height: 48vh;
+    max-height: 48dvh;
+    overflow-y: auto;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px 12px;
     align-items: end;
     padding: 12px;
     border-radius: 18px;
+  }
+
+  .minimap-card {
+    display: none;
   }
 
   .field-balls {
