@@ -307,6 +307,7 @@ export class Renderer {
     // 결승선은 범퍼·공보다 뒤(아래 레이어)에 그립니다.
     this.drawFinishLine(now);
     this.drawStatic(game);
+    this.drawBars(game);
     this.drawPropellers(game);
     this.drawBalls(game);
     this.drawConfetti();
@@ -609,6 +610,43 @@ export class Renderer {
         ctx.restore();
       }
     });
+  }
+
+  private drawBars(game: Game): void {
+    const ctx = this.ctx;
+
+    for (const bar of game.arena.bars) {
+      const { spec } = bar;
+      const x = bar.body.position.x;
+      const y = bar.body.position.y;
+      if (!this.visible(x, y, spec.length / 2 + 70)) continue;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.shadowColor = `hsl(${spec.hue} 100% 65% / 0.9)`;
+      ctx.shadowBlur = 22;
+      const blade = ctx.createLinearGradient(-spec.length / 2, 0, spec.length / 2, 0);
+      blade.addColorStop(0, `hsl(${spec.hue} 90% 45%)`);
+      blade.addColorStop(0.3, `hsl(${spec.hue} 95% 68%)`);
+      blade.addColorStop(0.5, '#e8fdff');
+      blade.addColorStop(0.7, `hsl(${spec.hue} 95% 68%)`);
+      blade.addColorStop(1, `hsl(${spec.hue} 90% 45%)`);
+      ctx.fillStyle = blade;
+      ctx.beginPath();
+      ctx.roundRect(
+        -spec.length / 2,
+        -spec.thickness / 2,
+        spec.length,
+        spec.thickness,
+        spec.thickness / 2,
+      );
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   private drawPropellers(game: Game): void {

@@ -23,6 +23,25 @@ export interface MovingBumperSpec extends BumperSpec {
   axis?: 'x' | 'y';
 }
 
+export interface MovingBarSpec {
+  x: number;
+  y: number;
+  length: number;
+  thickness: number;
+  hue: number;
+  /** 위아래로 움직이는 폭(px) */
+  travel: number;
+  /** rad/s, 음수면 반대 방향 */
+  speed: number;
+  /** 시작 위상(rad) */
+  phase: number;
+}
+
+export interface MovingBar {
+  spec: MovingBarSpec;
+  body: Matter.Body;
+}
+
 export interface PropellerSpec {
   x: number;
   y: number;
@@ -62,6 +81,7 @@ export interface Arena {
   bumperSpecs: BumperSpec[];
   pegSpecs: Array<{ x: number; y: number; r: number }>;
   sliders: Array<{ spec: MovingBumperSpec; body: Matter.Body }>;
+  bars: MovingBar[];
 }
 
 /* ------------------------------------------------------------------ *
@@ -172,13 +192,13 @@ export const MOVING_BUMPERS: MovingBumperSpec[] = [
   { x: 420, y: 5370, r: 28, hue: 45, power: 6.2, travel: 210, speed: 1.65, phase: Math.PI * 1.4 },
 ];
 
-/* ------------------- FINISH GATE (상하 이동 범퍼) ------------------- */
-/* 좌우 이동 범퍼 위 300px 구간에 가로로 3개 배치, 위아래로 왕복 */
+/* ------------------- FINISH GATE (상하 이동 가로 막대) ------------------- */
+/* 좌우 이동 범퍼 위 300px 구간에서 위아래로 왕복하는 가로 막대 3개 */
 
-export const VERTICAL_MOVING_BUMPERS: MovingBumperSpec[] = [
-  { x: 240, y: 4960, r: 34, hue: 270, power: 6.8, travel: 90, speed: 1.3, phase: 0, axis: 'y' },
-  { x: 420, y: 4960, r: 38, hue: 160, power: 7.0, travel: 95, speed: -1.5, phase: 1.7, axis: 'y' },
-  { x: 600, y: 4960, r: 34, hue: 270, power: 6.8, travel: 85, speed: 1.1, phase: 3.4, axis: 'y' },
+export const MOVING_BARS: MovingBarSpec[] = [
+  { x: 225, y: 4890, length: 210, thickness: 16, hue: 190, travel: 60, speed: 1.25, phase: 0 },
+  { x: 420, y: 4970, length: 240, thickness: 16, hue: 190, travel: 65, speed: -1.45, phase: 1.9 },
+  { x: 615, y: 5045, length: 210, thickness: 16, hue: 190, travel: 55, speed: 1.1, phase: 3.6 },
 ];
 
 /* ----------------------- FINISH BUMPER FIELD ------------------------ */
@@ -319,7 +339,7 @@ function randomizePegRows(): PegRowSpec[] {
 
 export function createArena(randomize = false): Arena {
   const baseBumpers = randomize ? randomizeBumpers() : BUMPERS;
-  const movingSpecs = [...MOVING_BUMPERS, ...VERTICAL_MOVING_BUMPERS];
+  const movingSpecs = MOVING_BUMPERS;
   const staticBumperSpecs = [...baseBumpers, ...DENSE_FINISH_BUMPERS];
   const bumperSpecs: BumperSpec[] = [...staticBumperSpecs, ...movingSpecs];
   const propellerSpecs = randomize ? randomizePropellers() : PROPELLERS;
@@ -350,6 +370,18 @@ export function createArena(randomize = false): Arena {
   const staticBumpers = staticBumperSpecs.map(bumperBody);
   const sliders = movingSpecs.map((spec) => ({ spec, body: bumperBody(spec) }));
   const bumpers = [...staticBumpers, ...sliders.map((slider) => slider.body)];
+
+  const bars: MovingBar[] = MOVING_BARS.map((spec) => ({
+    spec,
+    body: Bodies.rectangle(spec.x, spec.y, spec.length, spec.thickness, {
+      isStatic: true,
+      label: 'bar',
+      friction: 0.01,
+      frictionStatic: 0,
+      restitution: 0.9,
+      chamfer: { radius: spec.thickness / 2 },
+    }),
+  }));
 
   const pegSpecs: Array<{ x: number; y: number; r: number }> = [];
   for (const row of pegRowSpecs) {
@@ -384,6 +416,7 @@ export function createArena(randomize = false): Arena {
   const parts: Matter.Body[] = [
     ...walls,
     ...bumpers,
+    ...bars.map((bar) => bar.body),
     ...pegs,
     ...propellers.map((p) => p.body),
   ];
@@ -397,5 +430,6 @@ export function createArena(randomize = false): Arena {
     bumperSpecs,
     pegSpecs,
     sliders,
+    bars,
   };
 }

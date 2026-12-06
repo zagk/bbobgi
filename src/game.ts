@@ -376,7 +376,7 @@ export class Game {
     }
   }
 
-  /** 결승 게이트의 이동 범퍼를 현재 시뮬레이션 시간에 맞춰 이동합니다. */
+  /** 결승 게이트의 이동 범퍼와 가로 막대를 현재 시뮬레이션 시간에 맞춰 이동합니다. */
   private moveSliders(): void {
     const t = this.elapsedMs / 1000;
     for (const slider of this.arena.sliders) {
@@ -387,11 +387,18 @@ export class Game {
         y: spec.axis === 'y' ? spec.y + offset : spec.y,
       });
     }
+    for (const bar of this.arena.bars) {
+      const offset = Math.sin(t * bar.spec.speed + bar.spec.phase) * bar.spec.travel;
+      Body.setPosition(bar.body, { x: bar.spec.x, y: bar.spec.y + offset });
+    }
   }
 
   private resetSliders(): void {
     for (const slider of this.arena.sliders) {
       Body.setPosition(slider.body, { x: slider.spec.x, y: slider.spec.y });
+    }
+    for (const bar of this.arena.bars) {
+      Body.setPosition(bar.body, { x: bar.spec.x, y: bar.spec.y });
     }
   }
 
@@ -624,6 +631,8 @@ export class Game {
 
         if (other.label === 'bumper') {
           this.hitBumper(ballBody, other);
+        } else if (other.label === 'bar') {
+          this.hitBar(ballBody, other);
         } else if (other.label === 'propeller') {
           this.hitPropeller(ballBody, other);
         }
@@ -649,6 +658,23 @@ export class Game {
       ballBody.velocity.y + (dy / distance) * power,
     );
     this.renderer.flashBumper(bumper.id, power, this.bumperPowerMax);
+  }
+
+  private hitBar(ballBody: Matter.Body, barBody: Matter.Body): void {
+    const bar = this.arena.bars.find((item) => item.body === barBody);
+    if (!bar) return;
+
+    // 막대는 가로로 길기 때문에, 공이 위에서 맞으면 위로, 아래에서 맞으면 아래로 튕깁니다.
+    const offsetX = ballBody.position.x - barBody.position.x;
+    const edge = Math.max(-1, Math.min(1, offsetX / (bar.spec.length / 2)));
+    const side = Math.sign(ballBody.position.y - barBody.position.y) || -1;
+    const power = 7.5 + Math.random() * 4.5;
+
+    this.setBallVelocity(
+      ballBody,
+      ballBody.velocity.x * 0.5 + edge * 3.2,
+      side * power + ballBody.velocity.y * 0.15,
+    );
   }
 
   private hitPropeller(ballBody: Matter.Body, propellerBody: Matter.Body): void {
