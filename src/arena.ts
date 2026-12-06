@@ -187,9 +187,10 @@ export const DENSE_FINISH_BUMPERS: BumperSpec[] = [
 /* 결승선 위 300px 구간에서 좌우로 왕복하는 범퍼 3개 */
 
 export const MOVING_BUMPERS: MovingBumperSpec[] = [
-  { x: 420, y: 5170, r: 36, hue: 190, power: 7.0, travel: 200, speed: 1.4, phase: 0 },
-  { x: 420, y: 5270, r: 32, hue: 330, power: 6.6, travel: 180, speed: -1.15, phase: Math.PI * 0.7 },
-  { x: 420, y: 5370, r: 28, hue: 45, power: 6.2, travel: 210, speed: 1.65, phase: Math.PI * 1.4 },
+  // travel = 400 - r → 범퍼 가장자리가 좌우 벽(20 / 820)까지 닿습니다.
+  { x: 420, y: 5170, r: 36, hue: 190, power: 7.0, travel: 364, speed: 1.68, phase: 0 },
+  { x: 420, y: 5270, r: 32, hue: 330, power: 6.6, travel: 368, speed: -1.38, phase: Math.PI * 0.7 },
+  { x: 420, y: 5370, r: 28, hue: 45, power: 6.2, travel: 372, speed: 1.98, phase: Math.PI * 1.4 },
 ];
 
 /* ------------------- FINISH GATE (상하 이동 가로 막대) ------------------- */
