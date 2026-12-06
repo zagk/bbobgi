@@ -486,6 +486,12 @@ button {
 .reopen-btn {
   top: 56px;
   right: 14px;
+  height: 45px;
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
   color: #ffd1e4;
 }
 
@@ -1186,6 +1192,12 @@ input:focus-visible {
 
   .reopen-btn {
     top: 47px;
+    height: 42px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
   }
 
   .slowmo-badge {
