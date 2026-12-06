@@ -116,6 +116,7 @@ export class Game {
     this.winners = [];
     this.elapsedMs = 0;
     this.accumulator = 0;
+    this.resetSliders();
     this.state = 'placing';
     this.ballCount = total;
     this.placingRemaining = 1500;
@@ -257,6 +258,7 @@ export class Game {
       const steps = Math.min(4000, Math.ceil(remaining / PHYSICS_STEP));
       for (let i = 0; i < steps; i += 1) {
         this.rotatePropellers(PHYSICS_STEP);
+        this.moveSliders();
         Engine.update(this.engine, PHYSICS_STEP);
         this.afterStep(PHYSICS_STEP);
         if (this.state !== 'running') break;
@@ -286,6 +288,7 @@ export class Game {
     this.timeScale = 1;
     this.targetTimeScale = 1;
     this.roundCode = '----';
+    this.resetSliders();
     this.renderer.resetEffects();
     this.emit();
   }
@@ -351,6 +354,7 @@ export class Game {
       let steps = 0;
       while (this.accumulator >= PHYSICS_STEP && steps < 12) {
         this.rotatePropellers(PHYSICS_STEP);
+        this.moveSliders();
         Engine.update(this.engine, PHYSICS_STEP);
         this.afterStep(PHYSICS_STEP);
         this.accumulator -= PHYSICS_STEP;
@@ -369,6 +373,24 @@ export class Game {
     for (const prop of this.arena.propellers) {
       prop.angle += prop.spec.speed * dt;
       Body.setAngle(prop.body, prop.angle);
+    }
+  }
+
+  /** 좌우로 움직이는 결승 게이트 범퍼를 현재 시뮬레이션 시간에 맞춰 이동합니다. */
+  private moveSliders(): void {
+    const t = this.elapsedMs / 1000;
+    for (const slider of this.arena.sliders) {
+      const { spec, body } = slider;
+      Body.setPosition(body, {
+        x: spec.x + Math.sin(t * spec.speed + spec.phase) * spec.travel,
+        y: spec.y,
+      });
+    }
+  }
+
+  private resetSliders(): void {
+    for (const slider of this.arena.sliders) {
+      Body.setPosition(slider.body, { x: slider.spec.x, y: slider.spec.y });
     }
   }
 
@@ -437,7 +459,7 @@ export class Game {
     const minX = 20 + radius + 2;
     const maxX = WORLD.width - 20 - radius - 2;
     const minY = radius + 10;
-    const maxY = 5200 - radius;
+    const maxY = 5400 - radius;
     const chuteMinX = 190 + radius;
     const chuteMaxX = 650 - radius;
 
@@ -450,7 +472,7 @@ export class Game {
       let vy = v.y;
       let corrected = false;
 
-      if (y > 4880) {
+      if (y > 5080) {
         if (x < chuteMinX) {
           x = chuteMinX;
           vx = Math.abs(vx) * 0.4 + 1;
